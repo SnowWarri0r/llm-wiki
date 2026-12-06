@@ -29,6 +29,21 @@ svg .ar{stroke:#443832;stroke-width:2;fill:none;marker-end:url(#ah)}svg .ar2{str
 svg .v1{fill:#4b3f78}svg .v2{fill:#a99fd0}svg .v3{fill:#d9a536}
 svg .barA{fill:#7a6c62}svg .barB{fill:#c4b6a8}svg .barC{fill:#4b3f78}
 tr.win td{background:#ece9f4;font-weight:700;color:#2c2450}
+.lab .ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:14px 0 6px;font:500 13px/1.4 'JetBrains Mono','Noto Sans SC',monospace;color:var(--ink2)}
+.lab input[type=range]{width:230px;max-width:60vw;accent-color:var(--accent);vertical-align:middle}
+.lab button{font:600 12px/1.2 'Noto Sans SC',sans-serif;padding:6px 11px;border:1px solid var(--rule);background:#fff;color:var(--ink2);cursor:pointer}
+.lab button.on{background:var(--accent);color:#fff;border-color:var(--accent)}.lab button.play{border-color:var(--accent);color:var(--accent)}
+.lab .seg{display:inline-flex;align-items:center}.lab .seg i{font-style:normal;margin-right:8px;color:var(--muted)}.lab .seg button+button{border-left:none}
+.lab-2v{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lab .vt{font:700 13px 'Noto Sans SC',sans-serif;text-align:center;margin-bottom:4px}
+.lab{min-width:0;max-width:100%}.lab-2v>div,.lab .readout,.lab .readout .row{min-width:0}
+.lab .v3d{border:1px solid var(--rule);min-height:300px;cursor:grab;touch-action:pan-y;overflow:hidden;min-width:0}.lab .v3d canvas{display:block;width:100%}
+.readout{border-top:1px dashed var(--rule);margin-top:10px;padding-top:8px;font-size:15px}
+.readout .row{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:3px 0;overflow-x:auto}
+.readout .k{font:600 12px 'Noto Sans SC',sans-serif;color:var(--muted);min-width:124px}
+.readout .ok{color:var(--green);font-weight:700;font-size:14px}.readout .bad{color:var(--rust);font-weight:700;font-size:14px}.readout .k2{font-size:13px;color:var(--muted)}
+.c-acc{color:var(--accent)}.c-gold{color:var(--gold)}.c-rust{color:var(--rust)}.c-green{color:var(--green)}
+.lab .legend{font-size:14px;line-height:1.6;color:var(--muted);margin:8px 0 0}.nogl{padding:40px 16px;text-align:center;color:var(--muted)}
+@media(max-width:850px){.lab-2v{grid-template-columns:1fr}}
 </style>
 <!-- katex-head:start -->
 <link href="../vendor/katex/katex-swap.min.css" rel="stylesheet" />
@@ -140,27 +155,15 @@ tr.win td{background:#ece9f4;font-weight:700;color:#2c2450}
 <h3>2.2 分块自回归：一块一块往下生成</h3>
 <p>一次把整段视频一起去噪（双向模型），显存随帧数涨，没法无限长，也没法边按键边出画面。交互式世界模型于是改成<strong>自回归分块</strong><a class="jr" href="#g-05">05</a>生成：每次只生成一小块（M2R 是 8 帧 = 2 个潜变量帧），这一块看着前面已经生成的块，生成完再轮到下一块。</p>
 <p>"看着前面的块"靠的是注意力。前面每一块的 key/value 算一次就存起来，这就是 KV cache<a class="jr" href="#g-06">06</a>。为了让缓存不无限涨，通常只留最近若干块（滑动窗口），常见是 24–72 帧；另外永远留着第一块当"注意力锚"（attention sink<a class="jr" href="#g-07">07</a>），帮注意力稳住。</p>
-<figure id="fig-window">
-<figcaption><span>Fig 02 · 滑动窗口外的东西，回来时只能重编</span><b>窗口 8 帧 · 第 1 次看见在第 3 块</b></figcaption>
-<svg viewBox="0 0 960 230" role="img" aria-label="滑动窗口示意">
-  <text x="20" y="34" class="t4">块号</text>
-  <g class="blocks">
-    <rect x="70" y="50" width="70" height="50" class="sink"/><text x="105" y="81" class="t3">1 锚</text>
-    <rect x="145" y="50" width="70" height="50" class="old"/><text x="180" y="81" class="t3">2</text>
-    <rect x="220" y="50" width="70" height="50" class="seen"/><text x="255" y="81" class="t3w">3 台灯</text>
-    <rect x="295" y="50" width="70" height="50" class="old"/><text x="330" y="81" class="t3">4</text>
-    <rect x="370" y="50" width="70" height="50" class="old"/><text x="405" y="81" class="t3">…</text>
-    <rect x="445" y="50" width="70" height="50" class="old"/><text x="480" y="81" class="t3">30</text>
-    <rect x="520" y="50" width="70" height="50" class="win"/><text x="555" y="81" class="t3">31</text>
-    <rect x="595" y="50" width="70" height="50" class="cur"/><text x="630" y="81" class="t3w">32 回来</text>
-  </g>
-  <line x1="515" y1="120" x2="670" y2="120" class="br"/>
-  <text x="592" y="145" class="t4">缓存：锚 + 最近一块 + 当前块</text>
-  <line x1="68" y1="120" x2="142" y2="120" class="br"/>
-  <text x="105" y="145" class="t4">锚永远留着</text>
-  <text x="255" y="140" class="t2r">已被挤出缓存</text>
-  <text x="480" y="200" class="t2">第 32 块又看到台灯：模型看不见第 3 块，只能再编一盏</text>
-</svg>
+<p>下面这张图可以自己拖。先把"表面记忆"关掉、缓存窗口选 1 块，拖到回程（块号 19 以后）：视野里大片墙变红，都是见过、但已经滑出缓存的，只能现编。再把表面记忆打开，同样那些墙变成金色，从记忆里读回来。表面记忆就是 M2R 的解法，<a href="#cells">§ 04</a>–<a href="#read">§ 07</a> 细讲。</p>
+<figure class="lab" id="lab-turn">
+<figcaption><span>Fig 02 · 动手：相机转过去再转回来，哪些墙还"记得"</span><b>每块转 15° · 视角 90° · 墙切成 72 段 · 示意</b></figcaption>
+<svg id="turn-svg" viewBox="0 0 960 310" role="img" aria-label="相机转身回头时缓存与记忆覆盖的墙"></svg>
+<div class="ctl"><label>块号 <input type="range" id="turn-t" min="0" max="36" step="1" value="27"></label><button id="turn-play" class="play">播放</button>
+<span class="seg" id="turn-w"><i>缓存窗口</i><button data-v="1">1 块</button><button data-v="3">3 块</button><button data-v="8">8 块</button></span>
+<span class="seg" id="turn-m"><i>表面记忆</i><button data-v="on">开</button><button data-v="off">关</button></span></div>
+<div class="readout" id="turn-ro"></div>
+<p class="legend">左边是俯视的房间，相机在中心，紫色扇形是视野。视野里的墙：<b class="c-acc">紫</b> = 缓存里的块看到过；<b class="c-gold">金</b> = 见过、已出缓存，从表面记忆读回；<b class="c-rust">红</b> = 见过、已出缓存，又没有记忆，只能现编；<b class="c-green">绿</b> = 第一次见。视野外的浅金色 = 已经存进表面记忆。右边上半是相机朝向随块号的变化，下半是每一块此刻在不在缓存里。</p>
 </figure>
 <p>窗口外的内容再出现，模型就看不到它第一次的样子，只能重新编。把窗口开大能缓解，但很贵：720p、30 FPS 下把所有 token 的 K/V 全留着，每分钟约 54 GiB（<a href="#store">§ 06</a> 有这笔账）。同期的 MosaiChunk 那种"把过去块的 K/V 全留着"的记忆，论文估算每一千帧要约 300 GiB 内存。M2R 反其道而行，把时间缓存缩到只有 8 帧，再另外挂一份按表面编址的记忆。</p>
 
@@ -237,27 +240,12 @@ tr.win td{background:#ece9f4;font-weight:700;color:#2c2450}
   <div class="step"><b>台灯被搬到世界坐标 (3,0,0)</b>同一点的世界坐标变成 <code class="m">(3.30,\ 0.05,\ 0.71)</code>；<code class="m">\mathbf T</code> 变成"减去 (3,0,0)"，换算回来还是 <code class="m">(0.30,0.05,0.71)</code>，还是格子 <code class="m">(2,0,5)</code>。记忆原封不动地可用。</div>
   <div class="step"><b>对照：世界坐标编址</b>搬之前 <code class="m">\lfloor(1.30,0.05,0.71)/0.12\rfloor=(10,0,5)</code>，搬之后 <code class="m">\lfloor(3.30,0.05,0.71)/0.12\rfloor=(27,0,5)</code>。新位置的格子里什么都没有，台灯的长相留在旧位置 <code class="m">(10,0,5)</code>。回头一看：旧位置会被画出一盏不存在的灯，新位置的灯是现编的。</div>
 </div>
-<figure id="fig-moved">
-<figcaption><span>Fig 04 · 同一次搬动，两种编址</span><b>论文图 4 的 GEN3C 对照就是左边这种</b></figcaption>
-<svg viewBox="0 0 960 300" role="img" aria-label="世界坐标编址与物体坐标编址对比">
-  <text x="235" y="30" class="t1">按世界位置编址</text>
-  <text x="725" y="30" class="t1">按物体坐标编址（M2R）</text>
-  <line x1="480" y1="15" x2="480" y2="290" class="div"/>
-  <rect x="40" y="70" width="400" height="140" class="floor"/>
-  <rect x="80" y="110" width="70" height="70" class="ghost"/><text x="115" y="150" class="t3">记忆还在</text>
-  <text x="115" y="200" class="t4">A（旧位置）</text>
-  <rect x="320" y="110" width="70" height="70" class="obj"/><text x="355" y="150" class="t3w">空格子</text>
-  <text x="355" y="200" class="t4">B（新位置）</text>
-  <line x1="155" y1="95" x2="315" y2="95" class="ar"/><text x="235" y="86" class="t4">台灯被搬走</text>
-  <text x="235" y="245" class="t2r">回头看：A 处画出不存在的灯，B 处的灯是现编的</text>
-  <rect x="530" y="70" width="400" height="140" class="floor"/>
-  <rect x="570" y="110" width="70" height="70" class="empty"/><text x="605" y="150" class="t3">没东西</text>
-  <text x="605" y="200" class="t4">A（旧位置）</text>
-  <rect x="810" y="110" width="70" height="70" class="seen"/><text x="845" y="150" class="t3w">格子随灯</text>
-  <text x="845" y="200" class="t4">B（新位置）</text>
-  <line x1="645" y1="95" x2="805" y2="95" class="ar"/><text x="725" y="86" class="t4">格子 (2,0,5) 跟着走</text>
-  <text x="725" y="245" class="t2g">回头看：A 处空了，B 处还是那盏灯</text>
-</svg>
+<figure class="lab" id="lab-lamp">
+<figcaption><span>Fig 04 · 动手：搬台灯，看两种编址下记忆去哪了</span><b>拖画面可转视角，两边同步 · 格子边长 12 cm</b></figcaption>
+<div class="lab-2v"><div><div class="vt">按世界坐标编址</div><div class="v3d" id="lamp-world"></div></div><div><div class="vt">按物体坐标编址（M2R）</div><div class="v3d" id="lamp-obj"></div></div></div>
+<div class="ctl"><label>台灯原点 x = <b id="lamp-xv">3.00</b> m <input type="range" id="lamp-x" min="1" max="3" step="0.01" value="3"></label><button id="lamp-play" class="play">播放：从 x=1 搬到 x=3</button></div>
+<div class="readout" id="lamp-ro"></div>
+<p class="legend"><b class="c-acc">紫色方块</b> = 台灯在 x = 1 时第一次被看到、写进记忆的格子；<b class="c-rust">红框</b> = 台灯现在占着、里面却没有记忆的格子；<b class="c-gold">金色</b> = 灯罩上那一点（红点，物体坐标 (0.30, 0.05, 0.71)）落进的格子。左边的格子钉在地上，紫色方块留在原地成了"幽灵台灯"；右边的格子钉在台灯身上，跟着走。</p>
 </figure>
 <h3>两处补丁：多档尺寸和表面朝向</h3>
 <p>上面的式子在附录里扩展成：</p>
@@ -317,8 +305,15 @@ tr.win td{background:#ece9f4;font-weight:700;color:#2c2450}
   <div><code class="m">\mathcal W(p)</code>像素 <code class="m">p</code> 要写的档位集合：格子不比像素小（否则一个像素就盖住好几个格子），也不比整个 token 大（否则一个格子里混进好几个 token 的内容）。</div>
 </div>
 <p>手算：近看时像素脚印 2 cm，token 脚印 <code class="m">16\times2=32</code> cm，满足 <code class="m">2\le s_\ell\le32</code> 的是 3 cm 和 12 cm 两档。同一面墙退远一些，像素脚印 5 cm、token 脚印 80 cm，就写 12 cm 和 48 cm 两档。如果某个像素一档都不满足，就放宽上限，写最小的那个不小于 <code class="m">f(p)</code> 的档。盒子、空洞、天空只有两档，都写。</p>
+<p>把相机慢慢往后拉，看写入的档位怎么变。下面的脚印按一台示意相机算：水平视角 90°、半分辨率光栅 640 像素宽，每个像素在距离 <code class="m">z</code> 处盖住 <code class="m">2z\tan45^\circ/640=z/320</code> 宽（论文没给相机内参，这是本页的假设）。拉到最近 0.5 m，会看到"一档都不满足"的回退规则。</p>
+<figure class="lab" id="lab-foot">
+<figcaption><span>Fig 05 · 动手：离墙越远，写的格子越粗</span><b>紫带 = 从像素脚印到 token 脚印 · 落在带里的档才写</b></figcaption>
+<svg id="foot-svg" viewBox="0 0 960 295" role="img" aria-label="像素脚印与写入档位"></svg>
+<div class="ctl"><label>相机到墙的距离 <input type="range" id="foot-z" min="0" max="1" step="0.0001" value="0.5536"></label></div>
+<div class="readout" id="foot-ro"></div>
+</figure>
 <figure id="fig-write">
-<figcaption><span>Fig 05 · token 只存一份，格子里放指针</span><b>每格两个槽：第一次（锁定）+ 最近一次</b></figcaption>
+<figcaption><span>Fig 06 · token 只存一份，格子里放指针</span><b>每格两个槽：第一次（锁定）+ 最近一次</b></figcaption>
 <svg viewBox="0 0 960 300" role="img" aria-label="写入示意">
   <text x="150" y="28" class="t1">第 5 块生成完</text>
   <rect x="40" y="50" width="220" height="170" class="bx"/>
@@ -384,8 +379,17 @@ tr.win td{background:#ece9f4;font-weight:700;color:#2c2450}
   <div class="step"><b>还原</b><code class="m">2.0\times1.1=2.2</code>；<code class="m">2.2\times(0.8,0.6)=(1.76,1.32)</code>；乘回标准差 <code class="m">(3.52,2.64)</code>；加回平均 <code class="m">(4.52,\ 3.64)</code>。</div>
   <div class="step"><b>对账</b>丢掉的方向上，系数是 <code class="m">2\times(-0.6)+1\times0.8=-0.4</code>，对应 <code class="m">2\times(-0.4)\times(-0.6,0.8)=(0.48,-0.64)</code>。<code class="m">(4.52+0.48,\ 3.64-0.64)=(5,3)</code> ✓——还原误差恰好就是丢掉的那个方向。只要丢掉的方向本来就很小，误差就小。</div>
 </div>
+<h3>动手：把玩具版升到 3 维</h3>
+<p>2 维只有"留一个方向"这一种选法。升到 3 维就能看清"主成分"到底在找什么：下面 220 个点挤在一块斜放的薄饼里，三个箭头是从数据里算出来的三个主成分方向（紫 > 绿 > 红，方差依次变小）。只留 1 个系数，所有点被拍到紫线上；留 2 个，拍到饼面上，红色误差线已经很短；留 3 个，原样还原。为了只看投影这一步，这里省掉了 <code class="m">\mathbf S</code> 和 <code class="m">\boldsymbol\Lambda</code> 两次缩放。</p>
+<figure class="lab" id="lab-pca">
+<figcaption><span>Fig 07 · 动手：留几个主成分，误差就是丢掉的那几个方向</span><b>拖画面可转视角 · 灰 = 原始点 · 紫 = 还原点 · 红线 = 误差</b></figcaption>
+<div class="v3d" id="pca-3d"></div>
+<div class="ctl"><span class="seg" id="pca-k"><i>保留主成分</i><button data-v="1">1 个</button><button data-v="2">2 个</button><button data-v="3">3 个</button></span></div>
+<div class="readout" id="pca-ro"></div>
+<p class="legend">真实的 M2R 是同一件事放大：73,728 维里留 8,192 个方向。表 A1 显示留到 8,192 个就饱和了——K/V 向量也是一块"薄饼"，大部分方向上几乎没有变化。</p>
+</figure>
 <figure id="fig-bytes">
-<figcaption><span>Fig 06 · 一个 token 的存储，两步压缩</span><b>147,456 → 8,192 字节 = 18 倍</b></figcaption>
+<figcaption><span>Fig 08 · 一个 token 的存储，两步压缩</span><b>147,456 → 8,192 字节 = 18 倍</b></figcaption>
 <svg viewBox="0 0 960 230" role="img" aria-label="压缩条形图">
   <text x="20" y="50" class="t4l">BF16 原样</text>
   <rect x="170" y="30" width="760" height="34" class="barA"/><text x="920" y="53" class="t3wr">147,456 B</text>
@@ -436,7 +440,7 @@ tr.win td{background:#ece9f4;font-weight:700;color:#2c2450}
   <div class="step"><b>再用"最近一次"投一遍</b>跳过第 3 块，从其余块里选出第二个 token。最终至多取回 2 个。</div>
 </div>
 <figure id="fig-read">
-<figcaption><span>Fig 07 · 先选块，再在块里选 token</span><b>第一次观测这一路 · 8 个像素</b></figcaption>
+<figcaption><span>Fig 09 · 先选块，再在块里选 token</span><b>第一次观测这一路 · 8 个像素</b></figcaption>
 <svg viewBox="0 0 960 260" role="img" aria-label="两轮投票">
   <text x="130" y="28" class="t1">新 token 的 8 个像素</text>
   <g>
@@ -480,7 +484,7 @@ tr.win td{background:#ece9f4;font-weight:700;color:#2c2450}
 </div>
 <p><strong>空间放在读取 token 的同一格</strong>：取回的 token 本来就是"这个位置上那块表面的样子"，放在同一格，相对位置为 0，注意力一眼就对得上；如果放回它当年在画面里的位置，相机已经换了角度，模型还得自己推断对应关系。<strong>时间放在固定的 8 帧以前</strong>，理由在下图。图里用 <code class="m">t</code> 表示当前块最后一个潜变量帧的序号（和 § 04 一样指时间，只是单位换成潜变量帧）。</p>
 <figure id="fig-time">
-<figcaption><span>Fig 08 · 一块（2 个潜变量帧）在注意力里看到的时间轴</span><b>缓存 1 块 + 锚 · 取回的放在缓存之外</b></figcaption>
+<figcaption><span>Fig 10 · 一块（2 个潜变量帧）在注意力里看到的时间轴</span><b>缓存 1 块 + 锚 · 取回的放在缓存之外</b></figcaption>
 <svg viewBox="0 0 960 220" role="img" aria-label="时间位置示意">
   <line x1="40" y1="110" x2="930" y2="110" class="axis"/>
   <g>
@@ -554,7 +558,7 @@ tr.win td{background:#ece9f4;font-weight:700;color:#2c2450}
   <li><strong>专出回头题</strong>：相机走回文（palindrome）路线，去了再原路回来，1、2 或 4 个来回。回程看到的东西早已不在缓存里，只能靠记忆画。</li>
 </ol>
 <figure id="fig-palin">
-<figcaption><span>Fig 09 · 学生只看得见 1 块，老师看得见全部</span><b>回程只能从记忆里画</b></figcaption>
+<figcaption><span>Fig 12 · 学生只看得见 1 块，老师看得见全部</span><b>回程只能从记忆里画</b></figcaption>
 <svg viewBox="0 0 960 270" role="img" aria-label="往返轨迹与老师学生">
   <text x="20" y="40" class="t4l">相机路线</text>
   <line x1="130" y1="35" x2="520" y2="35" class="ar"/><text x="325" y="25" class="t4">去程：第一次看到书架</text>
@@ -613,7 +617,7 @@ tr.win td{background:#ece9f4;font-weight:700;color:#2c2450}
 </div>
 <p>FlashDecoder 原本的对抗损失被去掉了，作者说影响可以忽略。训练数据是公开网络视频加 Isekai3D 合成片段（渲染器本身只用合成数据），矩阵参数用 Muon、其余用 AdamW，64 张 A100。解码器有 S/M/L/XL 四个尺寸，M2R 全程用 XL；编码器四个尺寸共用，12 块、宽 768、1.06 亿参数，按 4×16×16 像素的时空块切。</p>
 <figure id="fig-vae">
-<figcaption><span>Fig 12 · 解码一块 8 帧 720p 的耗时与质量</span><b>GB200 · 编译后 · PSNR 在 720p</b></figcaption>
+<figcaption><span>Fig 13 · 解码一块 8 帧 720p 的耗时与质量</span><b>GB200 · 编译后 · PSNR 在 720p</b></figcaption>
 <svg viewBox="0 0 960 200" role="img" aria-label="解码耗时条形">
   <text x="250" y="42" class="t4r">Wan 2.2 原解码器</text><rect x="260" y="26" width="600" height="24" class="barA"/><text x="850" y="44" class="t3wr">142.7 ms · 38.32 dB</text>
   <text x="250" y="92" class="t4r">FastVAE-XL</text><rect x="260" y="76" width="73" height="24" class="barC"/><text x="343" y="94" class="t3l">17.4 ms · 38.50 dB（只换解码器）</text>
@@ -687,7 +691,7 @@ tr.win td{background:#ece9f4;font-weight:700;color:#2c2450}
 <tr class="win"><td>M2R</td><td>78.2</td><td>69.7</td><td>91.5</td><td>85.8</td><td>86.0</td><td>86.8</td><td>76.2</td><td>94.1</td><td>91.5</td><td>83.1</td></tr>
 </tbody></table></div>
 <figure id="fig-perm">
-<figcaption><span>Fig 10 · 物体恒存（HSSD，重开抽屉和门）</span><b>91.5 对 34.7，约 2.6 倍</b></figcaption>
+<figcaption><span>Fig 14 · 物体恒存（HSSD，重开抽屉和门）</span><b>91.5 对 34.7，约 2.6 倍</b></figcaption>
 <svg viewBox="0 0 960 330" role="img" aria-label="物体恒存条形图">
   <g class="bars">
     <text x="190" y="32" class="t4r">M2R</text><rect x="200" y="18" width="640" height="22" class="barC"/><text x="850" y="35" class="t3l">91.5</text>
@@ -824,6 +828,266 @@ tr.win td{background:#ece9f4;font-weight:700;color:#2c2450}
 <script>
 function math(){if(!window.katex){setTimeout(math,40);return}document.querySelectorAll('.formula').forEach(function(el){if(el.dataset.done)return;var src=el.textContent;try{katex.render(src,el,{displayMode:true,throwOnError:true});el.dataset.done='1'}catch(e){el.setAttribute('data-katex-fail','1');console.error('formula',e)}})}
 math();
+</script>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/controls/OrbitControls.js":"../vendor/three/OrbitControls.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const C={ink:'#1b1512',ink2:'#443832',muted:'#7a6c62',rule:'#c4b6a8',acc:'#4b3f78',acc2:'#ece9f4',rust:'#a83b25',rust2:'#f4d8ce',gold:'#a46c08',gold2:'#f4e4b8',green:'#3f7354',green2:'#dfece3',card:'#fbf9f5',paper:'#f3efe8'};
+const D=Math.PI/180;
+const $=id=>document.getElementById(id);
+const tex=s=>window.katex?katex.renderToString(s,{throwOnError:false}):s;
+const f2=x=>(Math.abs(x)<0.005?0:x).toFixed(2);
+const NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;if(parent)parent.appendChild(e);return e;}
+function seg(group,buttons,init,onPick){const bs=[...document.querySelectorAll(group+' button')];const pick=v=>{bs.forEach(b=>b.classList.toggle('on',b.dataset.v==String(v)));onPick(v);};bs.forEach(b=>b.addEventListener('click',()=>pick(b.dataset.v)));return pick;}
+function webglOK(){try{const c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'));}catch(e){return false;}}
+function noGL(host){host.innerHTML='<p class="nogl">这个浏览器打不开 WebGL，3D 视图显示不出来；下面的读数照常更新。</p>';}
+
+/* ---------- 3D 小工具 ---------- */
+function makeView(host,h,camPos,target){
+  const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+  r.setPixelRatio(Math.min(window.devicePixelRatio||1,2));r.setClearColor(C.card);
+  host.appendChild(r.domElement);
+  const cam=new THREE.PerspectiveCamera(38,1,0.05,100);cam.up.set(0,0,1);cam.position.set(...camPos);
+  const ctl=new OrbitControls(cam,r.domElement);ctl.target.set(...target);ctl.enableDamping=false;ctl.update();
+  const scene=new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff,0xd8cfc4,1.6));
+  const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(2,-3,5);scene.add(sun);
+  const v={r,cam,ctl,scene,host,h,render(){r.render(scene,cam);},fit(){const w=host.clientWidth||400;r.setSize(w,h,false);r.domElement.style.width='100%';r.domElement.style.height=h+'px';cam.aspect=w/h;cam.updateProjectionMatrix();v.render();}};
+  new ResizeObserver(()=>v.fit()).observe(host);v.fit();
+  return v;
+}
+const unitEdges=(()=>{const p=[];const c=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
+  for(const [a,b] of [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]])p.push(...c[a],...c[b]);return p;})();
+function boxEdges(list,s,inset){const out=[];for(const [x,y,z] of list)for(let i=0;i<unitEdges.length;i+=3)out.push(x+inset+unitEdges[i]*(s-2*inset),y+inset+unitEdges[i+1]*(s-2*inset),z+inset+unitEdges[i+2]*(s-2*inset));return out;}
+function setLines(line,arr){line.geometry.dispose();const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));line.geometry=g;}
+
+/* ============ 实验台 1：搬台灯，两种编址 ============ */
+function labLamp(){
+  const S=0.12,X0=1.0,P=[0.30,0.05,0.71];
+  const pts=[];
+  for(const r of [0,0.07,0.14])for(let a=0;a<360;a+=15)pts.push([r*Math.cos(a*D),r*Math.sin(a*D),0.02]);
+  for(let z=0.05;z<0.55;z+=0.03)pts.push([0,0,z]);
+  for(let z=0.55;z<=0.851;z+=0.02){const r=0.38-0.14*(z-0.55)/0.30;for(let a=0;a<360;a+=4)pts.push([r*Math.cos(a*D),r*Math.sin(a*D),z]);}
+  pts.push(P);
+  const cellsOf=off=>{const m=new Map();for(const p of pts){const c=[Math.floor((p[0]+off)/S),Math.floor(p[1]/S),Math.floor(p[2]/S)];m.set(c.join(','),c);}return m;};
+  const memWorld=cellsOf(X0), memObj=cellsOf(0);
+  const ok=webglOK();
+  function build(host,mode){
+    const v=makeView(host,300,[2.0,-3.9,2.5],[2.0,0,0.35]);
+    const floor=new THREE.Mesh(new THREE.PlaneGeometry(4.32,1.92),new THREE.MeshStandardMaterial({color:0xefe9df,roughness:1}));
+    floor.position.set(2.16,0,0);v.scene.add(floor);
+    const lamp=new THREE.Group();const mat=new THREE.MeshStandardMaterial({color:0xa49d94,roughness:.85,side:THREE.DoubleSide});
+    const base=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,0.04,32),mat);base.rotation.x=Math.PI/2;base.position.z=0.02;lamp.add(base);
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.015,0.51,12),mat);pole.rotation.x=Math.PI/2;pole.position.z=0.295;lamp.add(pole);
+    const sg=new THREE.CylinderGeometry(0.24,0.38,0.30,48,1,true);sg.rotateX(Math.PI/2);const shade=new THREE.Mesh(sg,mat);shade.position.z=0.70;lamp.add(shade);
+    const dot=new THREE.Mesh(new THREE.SphereGeometry(0.025,16,12),new THREE.MeshBasicMaterial({color:C.rust}));dot.position.set(...P);lamp.add(dot);
+    v.scene.add(lamp);
+    if(mode==='world'){const g=[];for(let i=0;i<=36;i++)g.push(i*S,-0.96,0.002,i*S,0.96,0.002);for(let j=0;j<=16;j++)g.push(0,-0.96+j*S,0.002,4.32,-0.96+j*S,0.002);
+      const gl=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:C.rule}));setLines(gl,g);v.scene.add(gl);}
+    else{const g=[];for(let i=-4;i<=4;i++)g.push(i*S,-0.48,0.002,i*S,0.48,0.002,-0.48,i*S,0.002,0.48,i*S,0.002);
+      const gl=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:C.rule}));setLines(gl,g);lamp.add(gl);}
+    const fill=new THREE.InstancedMesh(new THREE.BoxGeometry(S*0.94,S*0.94,S*0.94),new THREE.MeshBasicMaterial({color:C.acc,transparent:true,opacity:0.32,depthWrite:false}),800);v.scene.add(fill);
+    const emp=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:C.rust}));v.scene.add(emp);
+    const trk=new THREE.Mesh(new THREE.BoxGeometry(S*1.02,S*1.02,S*1.02),new THREE.MeshBasicMaterial({color:C.gold,transparent:true,opacity:0.45,depthWrite:false}));v.scene.add(trk);
+    const trkE=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:C.gold}));v.scene.add(trkE);
+    const M=new THREE.Matrix4();
+    v.update=X=>{
+      lamp.position.x=X;
+      const off=mode==='world'?0:X;const mem=mode==='world'?memWorld:memObj;const cur=mode==='world'?cellsOf(X):memObj;
+      let n=0;for(const [,c] of mem){M.makeTranslation((c[0]+.5)*S+off,(c[1]+.5)*S,(c[2]+.5)*S);fill.setMatrixAt(n++,M);}
+      fill.count=n;fill.instanceMatrix.needsUpdate=true;
+      const empty=[];let hit=0;for(const [k,c] of cur){if(mem.has(k))hit++;else empty.push([c[0]*S+off,c[1]*S,c[2]*S]);}
+      setLines(emp,boxEdges(empty,S,0.004));
+      const tc=mode==='world'?[Math.floor((P[0]+X)/S),Math.floor(P[1]/S),Math.floor(P[2]/S)]:[Math.floor(P[0]/S),Math.floor(P[1]/S),Math.floor(P[2]/S)];
+      trk.position.set((tc[0]+.5)*S+off,(tc[1]+.5)*S,(tc[2]+.5)*S);
+      setLines(trkE,boxEdges([[tc[0]*S+off,tc[1]*S,tc[2]*S]],S,-0.004));
+      v.render();
+      return {n:cur.size,hit,tc,has:mem.has(tc.join(','))};
+    };
+    return v;
+  }
+  let W=null,O=null;
+  if(ok){W=build($('lamp-world'),'world');O=build($('lamp-obj'),'obj');
+    let lock=false;const sync=(a,b)=>()=>{if(lock)return;lock=true;b.cam.position.copy(a.cam.position);b.ctl.target.copy(a.ctl.target);b.ctl.update();a.render();b.render();lock=false;};
+    W.ctl.addEventListener('change',sync(W,O));O.ctl.addEventListener('change',sync(O,W));
+  }else{noGL($('lamp-world'));noGL($('lamp-obj'));}
+  const slider=$('lamp-x');
+  function upd(){
+    const X=+slider.value;$('lamp-xv').textContent=X.toFixed(2);
+    const wx=P[0]+X;const iw=Math.floor(wx/S);
+    let rw={n:cellsOf(X).size,hit:[...cellsOf(X).keys()].filter(k=>memWorld.has(k)).length},ro={n:memObj.size,hit:memObj.size};
+    if(ok){rw=W.update(X);ro=O.update(X);}
+    const has=memWorld.has([iw,0,5].join(','));
+    $('lamp-ro').innerHTML=
+      `<div class="row"><span class="k">这一点的世界坐标</span>${tex(`(${X.toFixed(2)}+0.30,\\ 0.05,\\ 0.71)=(${wx.toFixed(2)},\\ 0.05,\\ 0.71)`)}</div>`+
+      `<div class="row"><span class="k">左 · 世界坐标编址</span>${tex(`\\big\\lfloor(${wx.toFixed(2)},0.05,0.71)/0.12\\big\\rfloor=(${iw},0,5)`)}<span class="${has?'ok':'bad'}">${has?'格子里有第一次的台灯':'格子是空的，只能现编'}</span></div>`+
+      `<div class="row"><span class="k">右 · 物体坐标编址</span>${tex(`\\big\\lfloor(${wx.toFixed(2)}-${X.toFixed(2)},\\ 0.05,\\ 0.71)/0.12\\big\\rfloor=(2,0,5)`)}<span class="ok">格子里有第一次的台灯</span></div>`+
+      `<div class="row"><span class="k">台灯现在占的格子</span>左边 ${rw.n} 个，其中 <b>${rw.hit}</b> 个有记忆；右边 ${ro.n} 个，<b>${ro.hit}</b> 个有记忆</div>`;
+  }
+  slider.addEventListener('input',upd);
+  let anim=null;$('lamp-play').addEventListener('click',()=>{cancelAnimationFrame(anim);const t0=performance.now();
+    const step=t=>{const u=Math.min(1,(t-t0)/2600);slider.value=(1+2*(u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2)).toFixed(2);upd();if(u<1)anim=requestAnimationFrame(step);};anim=requestAnimationFrame(step);});
+  upd();
+}
+
+/* ============ 实验台 2：像素脚印决定写哪几档 ============ */
+function labFoot(){
+  const svg=$('foot-svg');const lv=[3,12,48,192];
+  const lx=v=>70+(Math.log10(v)+1)/(Math.log10(500)+1)*840;
+  const zx=z=>110+(Math.log10(z)-Math.log10(0.5))/2*780;
+  const slider=$('foot-z');
+  function draw(){
+    const z=0.5*Math.pow(100,+slider.value);const f=z/320*100,F=16*f;
+    let W=lv.filter(s=>f<=s&&s<=F);let fb=false;if(!W.length){W=[lv.find(s=>s>=f)||192];fb=true;}
+    svg.innerHTML='';
+    el('text',{x:20,y:24,class:'t4l'},svg,'侧面看：相机离墙多远（对数刻度）');
+    el('circle',{cx:80,cy:62,r:12,fill:C.ink2},svg);el('rect',{x:62,y:52,width:16,height:20,fill:C.ink2},svg);
+    const wx=zx(z);el('line',{x1:wx,y1:34,x2:wx,y2:92,stroke:C.ink,'stroke-width':5},svg);
+    el('line',{x1:92,y1:62,x2:wx,y2:38,stroke:C.rule,'stroke-dasharray':'4 4'},svg);el('line',{x1:92,y1:62,x2:wx,y2:86,stroke:C.rule,'stroke-dasharray':'4 4'},svg);
+    el('text',{x:Math.min(wx+10,890),y:66,class:'t3l'},svg,`z = ${z<10?z.toFixed(1):z.toFixed(0)} m`);
+    for(const [zz,lab] of [[0.5,'0.5 m'],[5,'5 m'],[50,'50 m']])el('text',{x:zx(zz),y:110,class:'t4'},svg,lab);
+    el('text',{x:20,y:146,class:'t4l'},svg,'尺寸轴（厘米，对数刻度）');
+    el('line',{x1:70,y1:230,x2:910,y2:230,class:'axis'},svg);
+    for(const t of [0.1,1,10,100]){el('line',{x1:lx(t),y1:226,x2:lx(t),y2:234,class:'axis'},svg);el('text',{x:lx(t),y:252,class:'t4'},svg,t+' cm');}
+    el('rect',{x:lx(f),y:170,width:Math.max(2,lx(F)-lx(f)),height:44,fill:C.acc2,stroke:C.acc,'stroke-width':1.5},svg);
+    el('text',{x:lx(f),y:164,class:'t4'},svg,'f');el('text',{x:lx(F),y:164,class:'t4'},svg,'F = 16f');
+    for(const s of lv){const on=W.includes(s);const x=lx(s);
+      el('line',{x1:x,y1:176,x2:x,y2:226,stroke:on?(fb?C.gold:C.green):C.rule,'stroke-width':on?4:2},svg);
+      el('rect',{x:x-26,y:262,width:52,height:24,fill:on?(fb?C.gold:C.green):C.card,stroke:on?'none':C.rule},svg);
+      el('text',{x,y:279,class:on?'t3w':'t3'},svg,s>=100?(s/100).toFixed(2)+' m':s+' cm');}
+    $('foot-ro').innerHTML=
+      `<div class="row"><span class="k">像素脚印</span>${tex(`f=z/320=${z.toFixed(2)}/320\\ \\text{m}=${f.toFixed(2)}\\ \\text{cm}`)}</div>`+
+      `<div class="row"><span class="k">token 脚印</span>${tex(`F=16f=${F.toFixed(1)}\\ \\text{cm}`)}</div>`+
+      `<div class="row"><span class="k">要写的档</span>${tex(`\\{\\ell\\mid ${f.toFixed(2)}\\le s_\\ell\\le ${F.toFixed(1)}\\}`)} = ${fb?'一档都不满足，放宽上限，写不小于 f 的最小一档：':''}<b>${W.map(s=>s>=100?(s/100).toFixed(2)+' m':s+' cm').join('、')}</b></div>`;
+  }
+  slider.addEventListener('input',draw);draw();
+}
+
+/* ============ 实验台 3：主成分压缩（3D 点云） ============ */
+function labPCA(){
+  let s=20261207;const rnd=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+  const gau=()=>Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(2*Math.PI*rnd());
+  const N=220,sd=[1.5,0.6,0.16];const R=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.55,-0.35,0.7));
+  const mu0=new THREE.Vector3(0,0,1.2);
+  const X=[];for(let i=0;i<N;i++){const v=new THREE.Vector3(gau()*sd[0],gau()*sd[1],gau()*sd[2]).applyMatrix4(R).add(mu0);X.push([v.x,v.y,v.z]);}
+  const mu=[0,1,2].map(k=>X.reduce((a,p)=>a+p[k],0)/N);
+  const Cv=[[0,0,0],[0,0,0],[0,0,0]];for(const p of X)for(let a=0;a<3;a++)for(let b=0;b<3;b++)Cv[a][b]+=(p[a]-mu[a])*(p[b]-mu[b])/N;
+  const E=eig3(Cv);const U=E.vec,L=E.val;
+  const Q=X.map(p=>U.map(u=>u[0]*(p[0]-mu[0])+u[1]*(p[1]-mu[1])+u[2]*(p[2]-mu[2])));
+  let sel=0,best=-1;Q.forEach((q,i)=>{const z3=Math.abs(q[2])/Math.sqrt(L[2]);if(z3<1.4||z3>2.2)return;const sc=Math.abs(q[0])/Math.sqrt(L[0])+Math.abs(q[1])/Math.sqrt(L[1]);if(sc>best&&Math.abs(q[0])/Math.sqrt(L[0])<2&&Math.abs(q[1])/Math.sqrt(L[1])<2){best=sc;sel=i;}});
+  const recon=(i,k)=>{const r=mu.slice();for(let a=0;a<k;a++)for(let d=0;d<3;d++)r[d]+=Q[i][a]*U[a][d];return r;};
+  const ok=webglOK();let v=null,orig,rec,errL,selO,selR,line1,plane2,curK=2,shown=X.map(p=>p.slice());
+  if(ok){
+    v=makeView($('pca-3d'),340,[mu[0]+4.2,mu[1]-4.6,mu[2]+2.6],mu);
+    const sph=new THREE.SphereGeometry(0.045,10,8);
+    orig=new THREE.InstancedMesh(sph,new THREE.MeshStandardMaterial({color:0xb9b0a6}),N);
+    rec=new THREE.InstancedMesh(sph,new THREE.MeshStandardMaterial({color:C.acc}),N);
+    const Mx=new THREE.Matrix4();X.forEach((p,i)=>{Mx.makeTranslation(...p);orig.setMatrixAt(i,Mx);});
+    v.scene.add(orig,rec);
+    errL=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:C.rust}));v.scene.add(errL);
+    selO=new THREE.Mesh(new THREE.SphereGeometry(0.09,20,14),new THREE.MeshStandardMaterial({color:C.gold}));selO.position.set(...X[sel]);
+    selR=new THREE.Mesh(new THREE.SphereGeometry(0.09,20,14),new THREE.MeshStandardMaterial({color:C.acc,emissive:0x221a44}));v.scene.add(selO,selR);
+    const cols=[C.acc,C.green,C.rust];
+    U.forEach((u,a)=>{const len=2.2*Math.sqrt(L[a])+0.25;v.scene.add(new THREE.ArrowHelper(new THREE.Vector3(...u),new THREE.Vector3(...mu),len,cols[a],0.16,0.09));});
+    const u0=new THREE.Vector3(...U[0]),u1=new THREE.Vector3(...U[1]),u2=new THREE.Vector3(...U[2]);
+    const basis=new THREE.Matrix4().makeBasis(u0,u1,u2).setPosition(...mu);
+    plane2=new THREE.Mesh(new THREE.PlaneGeometry(6.6*Math.sqrt(L[0]),6.6*Math.sqrt(L[1])),new THREE.MeshBasicMaterial({color:C.acc,transparent:true,opacity:0.10,side:THREE.DoubleSide,depthWrite:false}));
+    plane2.applyMatrix4(basis);v.scene.add(plane2);
+    const lg=new THREE.CylinderGeometry(0.012,0.012,6.6*Math.sqrt(L[0]),8);lg.rotateZ(-Math.PI/2);
+    line1=new THREE.Mesh(lg,new THREE.MeshBasicMaterial({color:C.acc}));line1.applyMatrix4(basis);v.scene.add(line1);
+    let user=false;v.ctl.addEventListener('start',()=>{user=true;});v.ctl.addEventListener('change',()=>v.render());
+    let vis=false;new IntersectionObserver(es=>{vis=es[0].isIntersecting;},{}).observe($('pca-3d'));
+    const spin=()=>{if(vis&&!user){const o=v.ctl.target;const p=v.cam.position.clone().sub(o);p.applyAxisAngle(new THREE.Vector3(0,0,1),0.0025);v.cam.position.copy(o).add(p);v.cam.lookAt(o);v.render();}requestAnimationFrame(spin);};requestAnimationFrame(spin);
+  }else noGL($('pca-3d'));
+  function place(P){const Mx=new THREE.Matrix4();const e=[];P.forEach((p,i)=>{Mx.makeTranslation(...p);rec.setMatrixAt(i,Mx);e.push(...X[i],...p);});rec.instanceMatrix.needsUpdate=true;setLines(errL,e);selR.position.set(...P[sel]);v.render();}
+  function readout(k){
+    const q=Q[sel],m=X[sel],r=recon(sel,k);const tot=L[0]+L[1]+L[2];const kept=L.slice(0,k).reduce((a,b)=>a+b,0);
+    const dropQ=q.slice(k);const err=m.reduce((a,x,d)=>a+(x-r[d])**2,0);
+    const avg=X.reduce((a,p,i)=>{const rr=recon(i,k);return a+p.reduce((b,x,d)=>b+(x-rr[d])**2,0);},0)/N;const dropL=L.slice(k).reduce((a,b)=>a+b,0);
+    const V=a=>`(${a.map(f2).join(',\\ ')})`;
+    $('pca-ro').innerHTML=
+      `<div class="row"><span class="k">金色那个点</span>${tex(`\\mathbf m=${V(m)}`)}</div>`+
+      `<div class="row"><span class="k">它的三个系数</span>${tex(`q_i=\\mathbf u_i\\cdot(\\mathbf m-\\boldsymbol\\mu):\\ \\ ${q.map((x,i)=>i<k?f2(x):`\\color{#a83b25}{${f2(x)}}`).join(',\\ ')}`)}<span class="k2">前 ${k} 个存下来${k<3?'，红色的丢掉':''}</span></div>`+
+      `<div class="row"><span class="k">还原</span>${tex(`\\hat{\\mathbf m}=\\boldsymbol\\mu+${q.slice(0,k).map((x,i)=>`(${f2(x)})\\,\\mathbf u_${i+1}`).join('+')}=${V(r)}`)}</div>`+
+      `<div class="row"><span class="k">误差²</span>${tex(`\\|\\mathbf m-\\hat{\\mathbf m}\\|^2=${err.toFixed(3)}`)}${k<3?`<span class="k2">${tex(`=${dropQ.map(x=>x<0?`(${f2(x)})^2`:`${f2(x)}^2`).join('+')}`)}，正好是丢掉的系数平方和</span>`:'<span class="k2">三个都留，原样还原</span>'}</div>`+
+      `<div class="row"><span class="k">全部 ${N} 个点</span>每点存 ${k} 个数（原来 3 个）· 保留方差 <b>${(100*kept/tot).toFixed(1)}%</b> · 平均误差² ${avg.toFixed(3)}（= 丢掉方向的方差之和 ${dropL.toFixed(3)}）</div>`;
+  }
+  let anim=null;
+  function setK(k){k=+k;const from=shown.map(p=>p.slice());const to=X.map((_,i)=>recon(i,k));curK=k;readout(k);
+    if(!ok){shown=to;return;}
+    line1.visible=k===1;plane2.visible=k===2;cancelAnimationFrame(anim);const t0=performance.now();
+    const step=t=>{const u=Math.min(1,(t-t0)/700),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;shown=from.map((p,i)=>p.map((x,d)=>x+(to[i][d]-x)*e));place(shown);if(u<1)anim=requestAnimationFrame(step);};
+    anim=requestAnimationFrame(step);}
+  seg('#pca-k',null,2,setK)(2);
+  if(ok){shown=X.map((_,i)=>recon(i,2));place(shown);}
+}
+function eig3(A){let a=A.map(r=>r.slice());let V=[[1,0,0],[0,1,0],[0,0,1]];
+  for(let sw=0;sw<60;sw++){for(const [p,q] of [[0,1],[0,2],[1,2]]){if(Math.abs(a[p][q])<1e-14)continue;
+    const th=0.5*Math.atan2(2*a[p][q],a[q][q]-a[p][p]);const c=Math.cos(th),s=Math.sin(th);
+    for(let k=0;k<3;k++){const x=a[k][p],y=a[k][q];a[k][p]=c*x-s*y;a[k][q]=s*x+c*y;}
+    for(let k=0;k<3;k++){const x=a[p][k],y=a[q][k];a[p][k]=c*x-s*y;a[q][k]=s*x+c*y;}
+    for(let k=0;k<3;k++){const x=V[k][p],y=V[k][q];V[k][p]=c*x-s*y;V[k][q]=s*x+c*y;}}}
+  const idx=[0,1,2].sort((i,j)=>a[j][j]-a[i][i]);
+  return {val:idx.map(i=>a[i][i]),vec:idx.map(i=>{const u=[V[0][i],V[1][i],V[2][i]];return u[0]<0?u.map(x=>-x):u;})};}
+
+/* ============ 实验台 4：转身再回头 ============ */
+function labTurn(){
+  const svg=$('turn-svg');const NSEG=72,T=36,FOV=90;
+  const th=t=>t<=18?15*t:15*(36-t);
+  const vis=(t,s)=>{let d=Math.abs(((5*s+2.5)-th(t))%360);if(d>180)d=360-d;return d<=FOV/2;};
+  const seenBy=[];for(let t=0;t<=T;t++){seenBy.push([]);for(let s=0;s<NSEG;s++)if(vis(t,s))seenBy[t].push(s);}
+  const slider=$('turn-t');let Wn=1,mem=true;
+  const cx=175,cy=168,R=112;
+  const arc=(a0,a1,r)=>{const p=a=>[cx+r*Math.cos(-a*D),cy+r*Math.sin(-a*D)];const [x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0.toFixed(1)},${y0.toFixed(1)} A${r},${r} 0 0 0 ${x1.toFixed(1)},${y1.toFixed(1)}`;};
+  function draw(){
+    const t=+slider.value;const cached=new Set([0]);for(let k=Math.max(0,t-Wn);k<t;k++)cached.add(k);
+    const inCache=new Set(),ever=new Set();for(let k=0;k<t;k++)for(const s of seenBy[k]){ever.add(s);if(cached.has(k))inCache.add(s);}
+    svg.innerHTML='';const cnt={cache:0,mem:0,lost:0,neu:0};
+    for(let s=0;s<NSEG;s++){const v=vis(t,s);let col,w=v?16:9;
+      if(v){if(inCache.has(s)){col=C.acc;cnt.cache++;}else if(ever.has(s)){if(mem){col=C.gold;cnt.mem++;}else{col=C.rust;cnt.lost++;}}else{col=C.green;cnt.neu++;}}
+      else col=ever.has(s)?(mem?C.gold2:'#e2dcd4'):'#efeae3';
+      el('path',{d:arc(5*s+0.4,5*s+4.6,R),fill:'none',stroke:col,'stroke-width':w},svg);}
+    const a=th(t);const wedge=`M${cx},${cy} L${cx+(R-14)*Math.cos(-(a-45)*D)},${cy+(R-14)*Math.sin(-(a-45)*D)} A${R-14},${R-14} 0 0 0 ${cx+(R-14)*Math.cos(-(a+45)*D)},${cy+(R-14)*Math.sin(-(a+45)*D)} Z`;
+    el('path',{d:wedge,fill:C.acc2,stroke:C.acc,'stroke-width':1,opacity:.8},svg);
+    el('circle',{cx,cy,r:9,fill:C.ink2},svg);
+    el('line',{x1:cx,y1:cy,x2:cx+30*Math.cos(-a*D),y2:cy+30*Math.sin(-a*D),stroke:C.ink2,'stroke-width':3},svg);
+    for(const [ang,name] of [[45,'书架'],[135,'窗户'],[225,'台灯'],[315,'门']])el('text',{x:cx+(R+24)*Math.cos(-ang*D),y:cy+(R+24)*Math.sin(-ang*D)+4,class:'t4'},svg,name);
+    const x0=380,bw=15.2;
+    el('text',{x:x0,y:26,class:'t4l'},svg,'相机朝向（度）随块号：先转过去，再原路转回来');
+    const yA=d=>190-d/270*140;
+    el('line',{x1:x0,y1:190,x2:x0+bw*37,y2:190,class:'grid'},svg);
+    for(const d of [0,135,270]){el('text',{x:x0-8,y:yA(d)+4,class:'t4r'},svg,d+'°');el('line',{x1:x0,y1:yA(d),x2:x0+bw*37,y2:yA(d),stroke:'#ece6de'},svg);}
+    let pl='';for(let k=0;k<=T;k++)pl+=`${x0+bw*k+bw/2},${yA(th(k))} `;
+    el('polyline',{points:pl,fill:'none',stroke:C.rule,'stroke-width':2},svg);
+    el('circle',{cx:x0+bw*t+bw/2,cy:yA(th(t)),r:6,fill:C.acc},svg);
+    for(let k=0;k<=T;k++){const isC=k===t,isK=cached.has(k)&&k<t;const fill=isC?C.green:isK?(k===0?C.gold2:C.acc2):k<t?'#e8e3dc':C.card;
+      el('rect',{x:x0+bw*k+1,y:210,width:bw-2,height:26,fill,stroke:isK?C.acc:C.rule,'stroke-width':isK?1.5:1},svg);}
+    el('text',{x:x0,y:256,class:'t4l'},svg,'块号 0 → 36 · 绿 = 正在生成 · 紫框 = 在缓存里（0 号是常驻的锚）');
+    let cum=0;for(let k=1;k<=t;k++){const ck=new Set([0]);for(let j=Math.max(0,k-Wn);j<k;j++)ck.add(j);const ic=new Set(),ev=new Set();for(let j=0;j<k;j++)for(const s of seenBy[j]){ev.add(s);if(ck.has(j))ic.add(s);}for(const s of seenBy[k])if(ev.has(s)&&!ic.has(s))cum++;}
+    const tot=cnt.cache+cnt.mem+cnt.lost+cnt.neu;
+    $('turn-ro').innerHTML=
+      `<div class="row"><span class="k">第 ${t} 块 · 朝向 ${a}°</span>视野里 ${tot} 段墙：<b class="c-acc">${cnt.cache}</b> 段缓存里看得到 · `+
+      (mem?`<b class="c-gold">${cnt.mem}</b> 段见过但已出缓存，从表面记忆读回 · `:`<b class="c-rust">${cnt.lost}</b> 段见过但已出缓存，只能现编（和上次对不上）· `)+
+      `<b class="c-green">${cnt.neu}</b> 段第一次见，本来就要新画</div>`+
+      `<div class="row"><span class="k">从第 0 块累计到这里</span>见过、却已滑出缓存的墙一共出现了 <b>${cum}</b> 段次：${mem?'<span class="ok">全部从表面记忆读回</span>':'<span class="bad">全部只能现编</span>'}</div>`;
+  }
+  slider.addEventListener('input',draw);
+  seg('#turn-w',null,1,v=>{Wn=+v;draw();})(1);
+  seg('#turn-m',null,'on',v=>{mem=v==='on';draw();})('on');
+  let anim=null;$('turn-play').addEventListener('click',()=>{cancelAnimationFrame(anim);let t0=performance.now();const start=+slider.value>=T?0:+slider.value;
+    const step=tt=>{const k=Math.min(T,start+Math.floor((tt-t0)/260));slider.value=k;draw();if(k<T)anim=requestAnimationFrame(step);};anim=requestAnimationFrame(step);});
+  draw();
+}
+
+function boot(){
+  if(!window.katex){setTimeout(boot,40);return;}
+  for(const f of [labTurn,labLamp,labFoot,labPCA]){try{f();}catch(e){console.error('lab',f.name,e);}}
+}
+boot();
+
 </script>
 <!-- gloss-popover:start -->
 <style>

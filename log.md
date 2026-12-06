@@ -1796,3 +1796,12 @@ Sand.ai MAGI-2 Preview 技术博客（2026-08-05，无 PDF / arXiv）+ 开源推
 ## [2026-12-07] ingest | m2r
 
 NVIDIA M2R（Mesh to Remember，arXiv 2611.32445，2026-11）。bespoke 页 15 节 + 12 图（显式世界→代理视频→渲染器的漏洞 / 滑动窗口挤出 / 代理视频零初始化相加 / 世界坐标 vs 物体坐标编址 / 格子指针与首末两槽 / 每 token 字节两步压缩 / 两轮投票 / 时间轴 t−8 / 往返轨迹学生与全历史老师 / HSSD 物体恒存条形 / 多玩家共享记忆与四条读写规则 / FastVAE 解码耗时条形）；公式逐符号（流匹配、几何条件相加、格子编址式 1 与 A2、写入 argmax、脚印档位 A3、PCA+FP8 压缩与还原、两轮读取式 2、位置 (t−8,row,col)、L_SD 与总损失、FastVAE 解码损失）；手算（格子 (2,0,5) 与世界坐标 (10,0,5)→(27,0,5)、73,728/147,456/8,192 = 18 倍、54 GiB/分钟反推、PCA 2 维玩具对账、投票 5:3 与 3:2、ln4→0.2/0.8、L_SD 0.17、流匹配标量、窗口注意力 13.75×/31.9×）均 python 复核；表 1–4、A1、A2、A3、A5、A7 主要数字全列；排雷（M2R≠Model to Render、存 K/V 不存颜色、网格要准、只用合成单视角、30 vs 16 FPS 口径、多玩家靠推理期规则）。同页内撞名符号改名（条件 c→y、K/V 向量 v→m、视频 x→I、空间坐标 h,w→row,col）。新 concept：mesh-addressed-surface-memory、kv-transform-coding、palindromic-memory-distillation；kv-cache、chunk-wise-self-forcing、causal-consistency-distillation、dmd-distillation、flow-matching、zero-convolution、rotary-position-embedding、video-vae、lightweight-decoder-distillation、per-frame-3d-memory、addressable-kv-memory、world-foundation-model、svd、muon-optimizer、stop-gradient、quantization 补 sources。
+
+## [2026-12-08] revise | m2r 交互图改版
+
+论文页开始用交互可视化代替"列公式让人想象"。m2r 加 4 张"动手"图，替换原 Fig 02 / Fig 04 两张静态图，全页重新编号为 14 图：
+- Fig 02 相机转过去再转回来（SVG + 块号滑块 + 播放）：俯视房间 72 段墙按"缓存里 / 从表面记忆读回 / 只能现编 / 第一次见"着色，可切缓存窗口 1/3/8 块、开关表面记忆，读数给当前块和累计段次。
+- Fig 04 搬台灯（three.js 双视图，视角同步）：世界坐标编址 vs 物体坐标编址，12 cm 格子体素化，滑块搬台灯，读数实时代入 ⌊…/0.12⌋。
+- Fig 05 像素脚印决定写哪几档（SVG + 距离滑块，对数刻度）：f=z/320（本页假设相机）、F=16f、落在 [f,F] 的档点亮，含回退规则。
+- Fig 07 主成分压缩（three.js 3D 点云）：留 1/2/3 个主成分的投影动画，读数验证"误差² = 丢掉系数平方和""平均误差² = 丢掉方向方差之和"。
+three.js 0.170.0 放站内 docs/vendor/three/（MIT），不走 CDN。
