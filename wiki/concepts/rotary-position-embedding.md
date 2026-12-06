@@ -1,7 +1,7 @@
 ---
 name: rotary-position-embedding
 type: concept
-sources: [rope, krea-2, meshflow, ltx-2, worldtrace, dyaplex, uniswap-av]
+sources: [rope, krea-2, meshflow, ltx-2, worldtrace, dyaplex, uniswap-av, m2r]
 updated: 2026-08-18
 ---
 

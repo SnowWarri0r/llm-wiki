@@ -1,7 +1,7 @@
 ---
 name: svd
 type: concept
-sources: []
+sources: [m2r]
 updated: 2026-06-18
 ---
 

@@ -1,7 +1,7 @@
 ---
 name: muon-optimizer
 type: concept
-sources: [magi-2]
+sources: [magi-2, m2r]
 updated: 2026-11-24
 ---
 

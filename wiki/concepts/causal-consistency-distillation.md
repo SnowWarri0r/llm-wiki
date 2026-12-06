@@ -1,7 +1,7 @@
 ---
 name: causal-consistency-distillation
 type: concept
-sources: [minwm, causal-rcm, solarwm]
+sources: [minwm, causal-rcm, solarwm, m2r]
 updated: 2026-08-14
 ---
 

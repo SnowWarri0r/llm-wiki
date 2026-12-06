@@ -1,7 +1,7 @@
 ---
 name: world-foundation-model
 type: concept
-sources: [cosmos-3, solaris-multiplayer-world-model, interactive-video-world-modeling-survey, solarwm]
+sources: [cosmos-3, solaris-multiplayer-world-model, interactive-video-world-modeling-survey, solarwm, m2r]
 updated: 2026-07-24
 ---
 

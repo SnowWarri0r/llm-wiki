@@ -73,6 +73,7 @@
 - [Unlimited OCR · 一口气抄完整本书](wiki/papers/unlimited-ocr.md) — 百度端到端OCR(接DeepSeek-OCR线): 解码器全换R-SWA(每token只看全图+最近128字)让KV cache恒定不增→几十页一次前向解析完(别人一页一页for-loop); DeepEncoder光学压缩1024²→256视觉token; 3B-A0.5B MoE; OmniDocBench 87→93.23 SOTA且长程不崩; R-SWA也能用于ASR/翻译
 - [Unlimited OCR 2 · 只看正在抄的那一页](wiki/papers/unlimited-ocr-2.md) — 百度一代续作(2026-10-27 仓库技术报告): 一代钉住"记多少字"(文本滑窗),二代钉住"看多少图"——SR-SWA = Page Gate(候选只留当前页涉及的块,页坐标 0/1 交替不爆位置)+ Token Sieve(块摘要打分→α-entmax→top-k,选中块 log 概率去均值当偏置加进 logit,路由器被认字损失端到端训);再配重叠一页分块预填+边界页 KV 复用钉住显存。百页级每步 7.0×/5.6×,峰值 KV 47→1.77GB;自建 MarathonDocBench(100 篇 103–300 页)77.06 vs 第二名 33.74,MPDocBench 84.59;单页持平、标题层级最弱、⚠️零消融零超参
 - [MAGI-2 Preview · 114B 的身子，6B 的饭量](wiki/papers/magi-2.md) — Sand.ai 音画联合视频生成(2026-08 技术博客+开源推理代码): 单流三模态 Transformer + 多头 LatentMoE(每 token 切 12 个 256 维头,每头 256 窄专家选 6,每层 3,072 单元激活 72);头并行让跨卡通信形状静态(∝N·H 不随 k)、IB 只搬头切片 NVLink 全分片专家;MagiMoE 融合算子、MagiMuon 按头×专家分批正交化;数据从过滤转生产+精确标注。按配置复算 113.84B/5.92B(路由专家只占激活 2.55B);preview 100 步 + refiner 5 步窗口注意力到 1080p;⚠️零评测零消融
+- [M2R · 用网格当地址，记住画过的东西](wiki/papers/m2r.md) — NVIDIA(arXiv 2611.32445,2026-11) Mesh to Remember: 灰盒子网格+首帧→实时 720p 41 FPS 多玩家视频渲染器(Cosmos3-Nano 底座);把渲染器自己的 K/V 存在网格表面格子里,格子按物体坐标系编址(物体搬走记忆跟着走、相机无关故多玩家共享、只随看过的表面增长),每格留第一次+最近一次,每个新 token 两轮投票最多取回 2 个旧 token、放在 t−8;PCA 8,192+FP8 压 18 倍;往返轨迹+全历史冻结老师做记忆蒸馏(L_DMD+0.1·L_SD);重训 FastVAE 帧率 19.2→41.1。物体恒存 91.5 vs 34.7、跨玩家一致 80.0 vs 42.6;只用合成数据单视角训练;⚠️网格必须准、玩家外观靠推理期规则
 - [Generative Agents · Smallville](wiki/papers/generative-agents.md) — 给 LLM 加记忆流 + 反思 + 规划，25 个 agent 在虚拟小镇里自主生活
 - [MemGPT · LLMs as Operating Systems](wiki/papers/memgpt.md) — context 当 RAM、外部存储当硬盘，LLM 自己 function call 调度记忆
 - [Cosmos 3 · 把看懂、想象、行动装进一个世界模型](wiki/papers/cosmos-3.md) — 以“杯子放进托盘”贯穿五模态入口、MoT 双塔、联合注意力、任务 token 排列、rectified flow 手算、MRoPE 真实时间、数据清洗、Reasoner→Generator 训练接力（复制 QKV/MLP/Norm 当初始化，再换 latent、双向 mask、速度头和 MSE 把它训成去噪器）、真实 benchmark、四组消融与部署边界；统一的是架构和训练接口，不是一次前向或一套共享权重
@@ -403,6 +404,9 @@
 - [Dual-Tower Architecture](wiki/concepts/dual-tower-architecture.md) — 两个独立 encoder + 末端点积; 推理可缓存, 适合检索
 
 ### 世界模型 / 具身 Physical AI
+- [网格编址的表面记忆](wiki/concepts/mesh-addressed-surface-memory.md) — 生成的 K/V 存进网格表面小格子,格子按物体自己坐标系编号(⌊T_o(t)x/s⌋+朝向+四档尺寸);物体移动记忆跟着走、玩家间共享、只随表面增长;vs 按时间(KV cache)/按世界位置(3D 缓存)
+- [K/V 变换编码](wiki/concepts/kv-transform-coding.md) — 一个 token 全层 K/V(73,728 数)去均值/逐头标准化/投影到 8,192 个主成分/缩方差/FP8,147,456→8,192 字节 = 18 倍,一致性不掉
+- [往返轨迹的记忆蒸馏](wiki/concepts/palindromic-memory-distillation.md) — 时间缓存缩到 1 块、相机走回文路线,回程只能读记忆;冻结的全历史老师监督 L_SD,λ=0.1 平衡一致与纹理锐度
 - [Mixture-of-Transformers · MoT](wiki/concepts/mixture-of-transformers.md) — 每层两套权重(塔): AR token走reasoner塔(理解/因果)、扩散token走generator塔(生成/双向),按模态/任务路由+联合注意力对齐; vs MoE(FFN专家为省算力)/unified-transformer(单套权重); Cosmos 3 发动机
 - [World Foundation Model · WFM](wiki/concepts/world-foundation-model.md) — 学"世界接下来怎么变"的大模型,给当前+动作能模拟未来; 当Physical AI训练场/合成数据工厂/策略评估; vs视频生成(要符合物理+可动作控制)
 - [Physical AI · 具身智能](wiki/concepts/physical-ai.md) — 在真实世界感知-推理-行动的AI(机器人/自驾),动作后果不可逆+理解与生成耦合,主要靠仿真/合成数据训(sim2real)

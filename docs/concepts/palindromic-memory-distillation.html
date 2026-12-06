@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>往返轨迹的记忆蒸馏 · 把窗口缩到只剩一块，逼模型回头时只能翻记忆 · Concept</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..900,0..100,0..1&family=Newsreader:opsz,wght@6..72,300..700&family=Noto+Serif+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="../vendor/katex/katex-swap.min.css" rel="stylesheet" />
+<script defer src="../vendor/katex/katex.min.js"></script>
+<style>
+.concept-body .math-inline {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.concept-body .math-display {
+  max-width: 100%;
+  margin: 22px 0;
+  padding: 17px 20px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--moss);
+  border-radius: 3px;
+  background: var(--paper-3);
+  color: var(--ink);
+  text-align: center;
+  -webkit-overflow-scrolling: touch;
+}
+.page.concept[data-cat="topics"] .concept-body .math-display { border-left-color: var(--ochre); }
+.page.concept[data-cat="threads"] .concept-body .math-display { border-left-color: #6b4a8a; }
+.concept-body .math-display .katex-display { margin: 0; }
+.concept-body .tex-error { color: var(--brick); font-family: 'JetBrains Mono', monospace; }
+</style>
+<link rel="stylesheet" href="../style.css?v=43080b49" />
+</head>
+<body>
+<!-- wiki-nav:start -->
+<style>
+.wiki-nav {
+  background: #181410; color: #e8e0c8;
+  padding: 8px 22px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid #3a3128;
+  position: sticky; top: 0; z-index: 1001;
+}
+.wiki-nav a { color: #e8e0c8; text-decoration: none; border-bottom: none; }
+.wiki-nav a:hover { color: #efd6c8; }
+.wiki-nav .ws-r { color: #b8841c; }
+</style>
+<div class="wiki-nav">
+  <span><a href="../index.html">← 个人 wiki / index</a></span>
+  <span class="ws-r"><a href="../concepts.html" style="color:#b8841c;">concepts</a> · palindromic-memory-distillation</span>
+</div>
+<!-- wiki-nav:end -->
+<div class="page concept" data-cat="concepts">
+
+<header class="concept-header">
+  <span class="concept-badge cat-concept">Concept</span>
+  <h1>往返轨迹的记忆蒸馏 · 把窗口缩到只剩一块，逼模型回头时只能翻记忆</h1>
+</header>
+
+<article class="concept-body">
+<h2>一句话</h2>
+<p>相机走"去了又回"的路线，学生的时间缓存只留一块、回程只能靠记忆画；一个能看到全部历史的冻结老师给每一块打分。</p>
+<h2>直觉</h2>
+<p>给一个自回归视频模型接上外部记忆，它不一定会用：训练时最近几帧的缓存已经够它把画面画对，去读记忆没好处。就像开卷考试，题目都在手边的笔记里，学生就懒得翻教材。</p>
+<p>记忆蒸馏做两件事，把"不翻记忆"的路堵死：</p>
+<ol>
+<li><strong>把手边的笔记拿走</strong>：时间缓存只留 1 块（8 帧）。</li>
+<li><strong>出回头题</strong>：相机路线是回文（palindrome）——走过去再原路走回来，最多 4 个来回。回程看到的东西早已不在缓存里，只能从记忆里取。</li>
+</ol>
+<p>谁来判对错？拿同一个渲染器冻结一份当老师，但老师<strong>能看到整条历史</strong>（所以第一次看到时的样子它都还记得）。学生画回程，老师也画回程，学生向老师靠拢。</p>
+<p>而且学生读的是<strong>自己写进去的</strong>记忆，写的时候带着自己的误差。这样训练出来，推理时读到带误差的记忆也不慌。</p>
+<h2>怎么做的</h2>
+<p>M2R 式 3：</p>
+<div class="tex math-display" data-display="true">\mathcal L_{\mathrm{SD}}=\mathbb E_{n,\tau}\Big[\big\|\hat{\mathbf z}^{S}_{n,\tau}-\operatorname{sg}\big(\hat{\mathbf z}^{T}_{n,\tau}\big)\big\|_2^2\Big]</div>
+<ul>
+<li><span class="tex math-inline" data-display="false">\hat{\mathbf z}^{S}_{n,\tau}</span>：学生（S）在第 <span class="tex math-inline" data-display="false">n</span> 块、噪声时刻 <span class="tex math-inline" data-display="false">\tau</span> 下预测出的干净潜变量。</li>
+<li><span class="tex math-inline" data-display="false">\hat{\mathbf z}^{T}_{n,\tau}</span>：老师（T）在同一位置的预测。老师是渲染器的冻结副本，看得到整条推演。</li>
+<li><span class="tex math-inline" data-display="false">\operatorname{sg}</span>：stop-gradient，梯度不往老师那边传，只推学生。</li>
+<li><span class="tex math-inline" data-display="false">\|\cdot\|_2^2</span>：先求 L2 范数（下面的 2，开根号），再平方（上面的 2），合起来就是各分量差的平方和。</li>
+<li><span class="tex math-inline" data-display="false">\mathbb E_{n,\tau}</span>：对所有块和随机抽到的噪声时刻取平均。</li>
+</ul>
+<p>总损失：<span class="tex math-inline" data-display="false">\mathcal L=\mathcal L_{\mathrm{DMD}}+\lambda\,\mathcal L_{\mathrm{SD}}</span>，<span class="tex math-inline" data-display="false">\lambda=0.1</span>。<span class="tex math-inline" data-display="false">\mathcal L_{\mathrm{DMD}}</span> 是 Self Forcing 原有的分布匹配损失，管画面真实；<span class="tex math-inline" data-display="false">\mathcal L_{\mathrm{SD}}</span> 只在往返片段上算，管回程一致。<span class="tex math-inline" data-display="false">\lambda</span> 调大更一致但纹理变软，0.1 是折中。</p>
+<p>一次迭代的流程（附录算法 A1）：清空记忆 → 逐块生成：读记忆 → 学生生成 → （往返片段才）老师生成 → 重新编码、更新缓存、写记忆 → 六次里有一次更新学生，其余更新 DMD 的"假分数网络"。70% 的迭代用往返片段（只取没有角色的片段），30% 用有角色的正向片段。总共只训 300 步。</p>
+<h2>数字例子</h2>
+<p><strong>一块潜变量缩成 2 个数。</strong> 学生回程预测 <span class="tex math-inline" data-display="false">\hat{\mathbf z}^S=(0.2,\ 0.5)</span>，老师预测 <span class="tex math-inline" data-display="false">\hat{\mathbf z}^T=(0.1,\ 0.9)</span>：</p>
+<ol>
+<li>差：<span class="tex math-inline" data-display="false">(0.2-0.1,\ 0.5-0.9)=(0.1,\ -0.4)</span></li>
+<li>各分量平方：<span class="tex math-inline" data-display="false">0.01,\ 0.16</span></li>
+<li>相加：<span class="tex math-inline" data-display="false">\mathcal L_{\mathrm{SD}}=0.17</span></li>
+<li>乘 <span class="tex math-inline" data-display="false">\lambda=0.1</span> 进总损失：<span class="tex math-inline" data-display="false">0.017</span></li>
+</ol>
+<p>梯度只改学生：让学生的第二个分量往 0.9 靠（老师记得第一次看到时那里更亮）。</p>
+<p><strong>消融（表 4，16 卡 300 步）</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>变体</th>
+<th>HSSD 回访</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>完整 M2R</td>
+<td>86.78</td>
+</tr>
+<tr>
+<td>不用往返片段（<span class="tex math-inline" data-display="false">\mathcal L_{\mathrm{SD}}</span> 改用正向片段）</td>
+<td>84.47</td>
+</tr>
+<tr>
+<td>不加 <span class="tex math-inline" data-display="false">\mathcal L_{\mathrm{SD}}</span></td>
+<td>83.73</td>
+</tr>
+<tr>
+<td>根本不训练记忆（只接上）</td>
+<td>81.98</td>
+</tr>
+<tr>
+<td>没有记忆</td>
+<td>74.33</td>
+</tr>
+</tbody>
+</table>
+<p>接上记忆本身就从 74.33 涨到 81.98，记忆蒸馏再补 4.8 分。</p>
+<h2>代码出处</h2>
+<p>论文没有放代码。出自 M2R（arXiv 2611.32445）第 4.3 节、附录 E 算法 A1 与图 A5。</p>
+<h2>链接</h2>
+<ul>
+<li><a href="../concepts/chunk-wise-self-forcing.html">chunk-wise-self-forcing</a> — 在自己的推演上训练，这里是第二次用它</li>
+<li><a href="../concepts/dmd-distillation.html">dmd-distillation</a> — 总损失的另一半</li>
+<li><a href="../concepts/stop-gradient.html">stop-gradient</a> — 冻结老师那一侧</li>
+<li><a href="../concepts/mesh-addressed-surface-memory.html">mesh-addressed-surface-memory</a> — 被训练去读的那份记忆</li>
+<li><a href="../papers/m2r.html">m2r</a> — 提出它的论文</li>
+</ul>
+</article>
+
+<div class="concept-backlinks">
+  <span class="label">引用此页的内容 · 2 处</span>
+  <ul><li><a href="../papers/m2r.html"><span class="cat">paper</span>M2R · 用网格当地址，让视频世界模型记住它画过的东西</a></li><li><a href="../concepts/mesh-addressed-surface-memory.html"><span class="cat">concept</span>网格编址的表面记忆 · 记忆挂在&quot;哪块表面&quot;上，不挂在&quot;什么时候、在哪&quot;上</a></li></ul>
+</div>
+
+<div class="colophon">
+  <span>Auto-rendered from <code>wiki/concepts/palindromic-memory-distillation.md</code></span>
+  <span>← <a href="../index.html">个人 wiki / index</a></span>
+</div>
+
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.tex').forEach(function (el) {
+    try {
+      katex.render(el.textContent.trim(), el, {
+        displayMode: el.dataset.display === 'true',
+        throwOnError: false,
+        strict: false
+      });
+    } catch (e) { el.classList.add('tex-error'); }
+  });
+});
+</script>
+<script>
+// 滚动进视口 → 给 figure 加 .play（播一次就 disconnect），驱动 .reveal/.draw/.pulse
+(function () {
+  var figs = document.querySelectorAll('figure');
+  if (!('IntersectionObserver' in window) || !figs.length) {
+    figs.forEach(function (f) { f.classList.add('play'); });
+    return;
+  }
+  var obs = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('play'); obs.unobserve(e.target); }
+    });
+  }, { threshold: 0.25 });
+  figs.forEach(function (f) { obs.observe(f); });
+})();
+</script>
+<!-- mathify:start -->
+<script>
+// 把 <code class="m"> 里的 LaTeX 渲染成 KaTeX。就这一件事。
+//
+// 这里曾经有一层 toTex()：把 unicode 松散记号(θbase / xₜ / L_G^adv)在运行时"猜"成
+// LaTeX。猜错了不报错，只是渲染成别的东西——把函数名 max 吞成 θ 的下标、把 ^adv 读成
+// "^a 加正文 dv"、把 MemGPT 的 archival_memory_search() 当成公式。而且它跟 .formula
+// 那条"手写 LaTeX 原样渲染"的路径行为不一致，同一条式子在两处会长得不一样。
+//
+// 那套转换已搬到离线（tex_migrate.py）：跑一次、用真 KaTeX 逐条校验、写回源码。
+// 错误从此出现在校验里，不再藏在渲染结果里。运行时只剩"原样渲染"，零猜测。
+(function(){
+  function run(){
+    if(!window.katex) return;
+    document.querySelectorAll('code.m').forEach(function(el){
+      if(el.dataset.mathified) return;
+      if(el.closest('pre')) return;
+      try{
+        el.innerHTML = katex.renderToString((el.textContent||'').trim(),
+                                            {throwOnError:true, displayMode:false});
+        el.dataset.mathified='1';
+        el.classList.add('mathified');
+      }catch(e){
+        console.warn('[mathify] KaTeX 拒绝:', el.textContent, e.message);
+      }
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(run,0);});
+  else setTimeout(run,0);
+})();
+</script>
+<style>
+code.mathified{border:none;background:none;padding:0;font-size:1em}
+/* 很多页写过 `.某卡片 span{display:block}` 这类后代规则。KaTeX 内部全是 <span>，
+   会被整片顶成块级，公式就一个原子一行竖着排（krea-2 的 .lap-case、drift-ar 的
+   .recipe 都栽过）。这条特异度 (0,1,1) 压得住那些页面规则（同分但注入更靠后），
+   又低于 KaTeX 自己的 .katex .vlist>span 等 (0,2,x) 规则，不会破坏它的排版。 */
+.katex span{display:inline}
+.var code.mathified,.symbol code.mathified{color:#7e2e20}
+/* 符号格子里"开头那个 code 是标签、单独成行"的样式会连说明文字里的行内 code 一起顶成
+   块级，读起来像莫名其妙的断行。只有第一个 code 该是块级。 */
+.sym code:not(:first-child),.symbol code:not(:first-child),
+.var code:not(:first-child),.vars code:not(:first-child){display:inline;width:auto;margin-bottom:0}
+/* ……而这条只挡住了"别的 code 变块级"，从来没真的把第一个设成块级：各页 CSS 只给 <b>
+   写了 display:block。于是 code.m 当标签时会跟说明文字挤在同一行。缺的一半补在这里；
+   只认 .m —— 普通 <code> 还带着边框底色，撑成块级会变成一条通栏的框。 */
+.sym>code.m:first-child,.symbol>code.m:first-child,
+.var>code.m:first-child,.vars>code.m:first-child{display:block;margin-bottom:4px}
+</style>
+<!-- mathify:end -->
+</body>
+</html>

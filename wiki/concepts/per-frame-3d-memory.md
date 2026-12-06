@@ -1,7 +1,7 @@
 ---
 name: per-frame-3d-memory
 type: concept
-sources: [lyra-2]
+sources: [lyra-2, m2r]
 updated: 2026-08-17
 ---
 

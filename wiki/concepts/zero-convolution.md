@@ -1,7 +1,7 @@
 ---
 name: zero-convolution
 type: concept
-sources: [controlnet]
+sources: [controlnet, m2r]
 updated: 2026-08-24
 ---
 

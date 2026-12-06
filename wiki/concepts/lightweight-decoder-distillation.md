@@ -1,7 +1,7 @@
 ---
 name: lightweight-decoder-distillation
 type: concept
-sources: [lynnreal-omni]
+sources: [lynnreal-omni, m2r]
 updated: 2026-09-17
 ---
 

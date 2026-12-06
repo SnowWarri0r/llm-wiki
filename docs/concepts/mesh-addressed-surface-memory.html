@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>网格编址的表面记忆 · 记忆挂在&quot;哪块表面&quot;上，不挂在&quot;什么时候、在哪&quot;上 · Concept</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..900,0..100,0..1&family=Newsreader:opsz,wght@6..72,300..700&family=Noto+Serif+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="../vendor/katex/katex-swap.min.css" rel="stylesheet" />
+<script defer src="../vendor/katex/katex.min.js"></script>
+<style>
+.concept-body .math-inline {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.concept-body .math-display {
+  max-width: 100%;
+  margin: 22px 0;
+  padding: 17px 20px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--moss);
+  border-radius: 3px;
+  background: var(--paper-3);
+  color: var(--ink);
+  text-align: center;
+  -webkit-overflow-scrolling: touch;
+}
+.page.concept[data-cat="topics"] .concept-body .math-display { border-left-color: var(--ochre); }
+.page.concept[data-cat="threads"] .concept-body .math-display { border-left-color: #6b4a8a; }
+.concept-body .math-display .katex-display { margin: 0; }
+.concept-body .tex-error { color: var(--brick); font-family: 'JetBrains Mono', monospace; }
+</style>
+<link rel="stylesheet" href="../style.css?v=43080b49" />
+</head>
+<body>
+<!-- wiki-nav:start -->
+<style>
+.wiki-nav {
+  background: #181410; color: #e8e0c8;
+  padding: 8px 22px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid #3a3128;
+  position: sticky; top: 0; z-index: 1001;
+}
+.wiki-nav a { color: #e8e0c8; text-decoration: none; border-bottom: none; }
+.wiki-nav a:hover { color: #efd6c8; }
+.wiki-nav .ws-r { color: #b8841c; }
+</style>
+<div class="wiki-nav">
+  <span><a href="../index.html">← 个人 wiki / index</a></span>
+  <span class="ws-r"><a href="../concepts.html" style="color:#b8841c;">concepts</a> · mesh-addressed-surface-memory</span>
+</div>
+<!-- wiki-nav:end -->
+<div class="page concept" data-cat="concepts">
+
+<header class="concept-header">
+  <span class="concept-badge cat-concept">Concept</span>
+  <h1>网格编址的表面记忆 · 记忆挂在&quot;哪块表面&quot;上，不挂在&quot;什么时候、在哪&quot;上</h1>
+</header>
+
+<article class="concept-body">
+<h2>一句话</h2>
+<p>把视频模型生成的 K/V 存进网格表面的小格子，格子按物体自己的坐标系编号；表面再出现时光栅化查回来。</p>
+<h2>直觉</h2>
+<p>自回归视频模型记东西有三种挂法：</p>
+<ul>
+<li><strong>按时间挂</strong>（KV cache / 滑动窗口）：只记最近几帧，窗口外的全忘。全留着又太贵。</li>
+<li><strong>按位置挂</strong>（世界坐标点云、按相机视野取回旧帧）：静态场景好用，但杯子被拿走以后，"杯子长什么样"还留在原来那个位置上。</li>
+<li><strong>按表面挂</strong>（这一页）：网格能告诉你每个像素背后是哪个物体、物体上的哪一点。把记忆写在"这个物体的这一点"上——物体搬到哪里，记忆跟到哪里。</li>
+</ul>
+<p>类比：快递按"收件人"编址，不按"包裹现在躺在哪个货架"编址。货架换了，收件人没变，照样找得到。</p>
+<p>三个好处顺带出来：</p>
+<ol>
+<li>记忆量跟着"看过多少表面"长，不跟着时间长。同一面墙看 100 次也只占一个格子。</li>
+<li>物体移动、抽屉开合，格子跟着走，不用改记忆。</li>
+<li>格子和相机无关，几个玩家读写同一套格子，A 看过的 B 能直接画出来。</li>
+</ol>
+<h2>怎么做的</h2>
+<p><strong>编址</strong>（M2R 式 1，附录扩展成式 A2）：</p>
+<div class="tex math-display" data-display="true">c_\ell(p)=\Big(o(p),\ \big\lfloor \mathbf T_{o(p)}(t)\,\mathbf x(p)/s_\ell\big\rfloor,\ d(p)\Big)</div>
+<ul>
+<li><span class="tex math-inline" data-display="false">p</span>：画面里的一个像素。</li>
+<li><span class="tex math-inline" data-display="false">o(p)</span>：光栅化得到的、这个像素背后的物体编号。</li>
+<li><span class="tex math-inline" data-display="false">\mathbf x(p)</span>：这个像素背后的表面点，世界坐标。</li>
+<li><span class="tex math-inline" data-display="false">\mathbf T_{o}(t)</span>：时刻 <span class="tex math-inline" data-display="false">t</span> 时把世界坐标换算到物体 <span class="tex math-inline" data-display="false">o</span> 自己坐标系的变换。物体动了，<span class="tex math-inline" data-display="false">\mathbf T</span> 跟着变，换算出来的物体内坐标不变。</li>
+<li><span class="tex math-inline" data-display="false">s_\ell</span>：第 <span class="tex math-inline" data-display="false">\ell</span> 档格子边长。M2R 用 3 cm、12 cm、48 cm、1.92 m 四档。</li>
+<li><span class="tex math-inline" data-display="false">\lfloor\cdot\rfloor</span>：向下取整，把连续坐标变成格子编号。</li>
+<li><span class="tex math-inline" data-display="false">d(p)</span>：表面朝向，取法线在物体坐标里最大的那一轴和它的正负号，共 6 种。防止薄墙两面落进同一格。</li>
+</ul>
+<p><strong>写入</strong>：每生成完一块，每个可见格子指向覆盖它像素最多的那个 token，记下"(第几块, 第几个 token)"。每格只留两条：第一次（永不覆盖，防止误差越积越多）和最近一次（反映现状）。token 本身的 K/V 只存一份，格子只是指针。</p>
+<p><strong>读取</strong>：新 token 看它覆盖的格子都指向哪些旧观测，先投票选块、再在块里投票选 token；第一次观测和最近一次观测各选一个，最多 2 个。取回的 K/V 接进注意力，开销和交互多长无关。</p>
+<p><strong>尺度</strong>：近处一个像素只覆盖几毫米，远处一个像素能覆盖几十厘米。每个像素只写、只读和自己"脚印"大小匹配的格子档位，否则远景会去读近景写下的细格子。</p>
+<h2>数字例子</h2>
+<p><strong>1. 算格子编号。</strong> 一个台灯在它自己的坐标系里，灯罩上一点是 <span class="tex math-inline" data-display="false">(0.30,\ 0.05,\ 0.71)</span> 米，用 12 cm 一档：</p>
+<ul>
+<li><span class="tex math-inline" data-display="false">0.30/0.12=2.5</span>，向下取整得 2</li>
+<li><span class="tex math-inline" data-display="false">0.05/0.12\approx0.42</span>，向下取整得 0</li>
+<li><span class="tex math-inline" data-display="false">0.71/0.12\approx5.92</span>，向下取整得 5</li>
+</ul>
+<p>格子编号是（台灯, (2, 0, 5), 朝向）。</p>
+<p><strong>2. 台灯被搬走。</strong> 台灯整体平移 2 米：在世界坐标里，这一点从 <span class="tex math-inline" data-display="false">(1.30,\,0.05,\,0.71)</span> 变成 <span class="tex math-inline" data-display="false">(3.30,\,0.05,\,0.71)</span>（假设台灯原点在世界的 <span class="tex math-inline" data-display="false">(1,0,0)</span>，搬到 <span class="tex math-inline" data-display="false">(3,0,0)</span>）。</p>
+<ul>
+<li>物体坐标 = 世界坐标 − 台灯原点：搬之前 <span class="tex math-inline" data-display="false">(1.30-1,\ 0.05,\ 0.71)=(0.30,0.05,0.71)</span>，搬之后 <span class="tex math-inline" data-display="false">(3.30-3,\ 0.05,\ 0.71)=(0.30,0.05,0.71)</span>。</li>
+<li>两次算出同一个格子 (2, 0, 5)。记忆不用动，回头看见台灯在新位置，读出来的还是它原来的样子。</li>
+<li>如果按世界坐标编址：搬之前是 <span class="tex math-inline" data-display="false">\lfloor(1.30,0.05,0.71)/0.12\rfloor=(10,0,5)</span>，搬之后是 <span class="tex math-inline" data-display="false">(27,0,5)</span>——新位置的格子是空的，旧位置的格子还留着台灯的长相。这就是 GEN3C、Lyra 2.0 在"被移动物体"上失分的原因。</li>
+</ul>
+<p><strong>3. 选哪一档写。</strong> 一个像素脚印 <span class="tex math-inline" data-display="false">f=2</span> cm，所在 token 的脚印取 16 × 中位像素脚印 <span class="tex math-inline" data-display="false">=32</span> cm。写入的档位要满足 <span class="tex math-inline" data-display="false">2\le s_\ell\le 32</span>：3 cm 和 12 cm 两档（48 cm 超了上限）。同一块表面从更远处看，像素脚印 <span class="tex math-inline" data-display="false">5</span> cm、token 脚印 <span class="tex math-inline" data-display="false">80</span> cm，就写 12 cm 和 48 cm 两档。</p>
+<h2>代码出处</h2>
+<p>论文没有放代码。机制出自 M2R（arXiv 2611.32445）第 4.2 节、附录 D 式 A2–A3 与表 A4。</p>
+<h2>链接</h2>
+<ul>
+<li><a href="../papers/m2r.html">m2r</a> — 提出它的论文</li>
+<li><a href="../concepts/kv-cache.html">kv-cache</a> — 对照：按时间挂的记忆</li>
+<li><a href="../concepts/per-frame-3d-memory.html">per-frame-3d-memory</a> — 对照：按世界坐标存的几何记忆</li>
+<li><a href="../concepts/addressable-kv-memory.html">addressable-kv-memory</a> — 另一种可寻址的 K/V 记忆</li>
+<li><a href="../concepts/kv-transform-coding.html">kv-transform-coding</a> — 存进格子的 K/V 怎么压缩 18 倍</li>
+<li><a href="../concepts/palindromic-memory-distillation.html">palindromic-memory-distillation</a> — 怎么训练模型真的去读这些格子</li>
+</ul>
+</article>
+
+<div class="concept-backlinks">
+  <span class="label">引用此页的内容 · 3 处</span>
+  <ul><li><a href="../papers/m2r.html"><span class="cat">paper</span>M2R · 用网格当地址，让视频世界模型记住它画过的东西</a></li><li><a href="../concepts/kv-transform-coding.html"><span class="cat">concept</span>K/V 变换编码 · 先换到主成分坐标、丢掉小方向，再用 8 bit 存</a></li><li><a href="../concepts/palindromic-memory-distillation.html"><span class="cat">concept</span>往返轨迹的记忆蒸馏 · 把窗口缩到只剩一块，逼模型回头时只能翻记忆</a></li></ul>
+</div>
+
+<div class="colophon">
+  <span>Auto-rendered from <code>wiki/concepts/mesh-addressed-surface-memory.md</code></span>
+  <span>← <a href="../index.html">个人 wiki / index</a></span>
+</div>
+
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.tex').forEach(function (el) {
+    try {
+      katex.render(el.textContent.trim(), el, {
+        displayMode: el.dataset.display === 'true',
+        throwOnError: false,
+        strict: false
+      });
+    } catch (e) { el.classList.add('tex-error'); }
+  });
+});
+</script>
+<script>
+// 滚动进视口 → 给 figure 加 .play（播一次就 disconnect），驱动 .reveal/.draw/.pulse
+(function () {
+  var figs = document.querySelectorAll('figure');
+  if (!('IntersectionObserver' in window) || !figs.length) {
+    figs.forEach(function (f) { f.classList.add('play'); });
+    return;
+  }
+  var obs = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('play'); obs.unobserve(e.target); }
+    });
+  }, { threshold: 0.25 });
+  figs.forEach(function (f) { obs.observe(f); });
+})();
+</script>
+<!-- mathify:start -->
+<script>
+// 把 <code class="m"> 里的 LaTeX 渲染成 KaTeX。就这一件事。
+//
+// 这里曾经有一层 toTex()：把 unicode 松散记号(θbase / xₜ / L_G^adv)在运行时"猜"成
+// LaTeX。猜错了不报错，只是渲染成别的东西——把函数名 max 吞成 θ 的下标、把 ^adv 读成
+// "^a 加正文 dv"、把 MemGPT 的 archival_memory_search() 当成公式。而且它跟 .formula
+// 那条"手写 LaTeX 原样渲染"的路径行为不一致，同一条式子在两处会长得不一样。
+//
+// 那套转换已搬到离线（tex_migrate.py）：跑一次、用真 KaTeX 逐条校验、写回源码。
+// 错误从此出现在校验里，不再藏在渲染结果里。运行时只剩"原样渲染"，零猜测。
+(function(){
+  function run(){
+    if(!window.katex) return;
+    document.querySelectorAll('code.m').forEach(function(el){
+      if(el.dataset.mathified) return;
+      if(el.closest('pre')) return;
+      try{
+        el.innerHTML = katex.renderToString((el.textContent||'').trim(),
+                                            {throwOnError:true, displayMode:false});
+        el.dataset.mathified='1';
+        el.classList.add('mathified');
+      }catch(e){
+        console.warn('[mathify] KaTeX 拒绝:', el.textContent, e.message);
+      }
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(run,0);});
+  else setTimeout(run,0);
+})();
+</script>
+<style>
+code.mathified{border:none;background:none;padding:0;font-size:1em}
+/* 很多页写过 `.某卡片 span{display:block}` 这类后代规则。KaTeX 内部全是 <span>，
+   会被整片顶成块级，公式就一个原子一行竖着排（krea-2 的 .lap-case、drift-ar 的
+   .recipe 都栽过）。这条特异度 (0,1,1) 压得住那些页面规则（同分但注入更靠后），
+   又低于 KaTeX 自己的 .katex .vlist>span 等 (0,2,x) 规则，不会破坏它的排版。 */
+.katex span{display:inline}
+.var code.mathified,.symbol code.mathified{color:#7e2e20}
+/* 符号格子里"开头那个 code 是标签、单独成行"的样式会连说明文字里的行内 code 一起顶成
+   块级，读起来像莫名其妙的断行。只有第一个 code 该是块级。 */
+.sym code:not(:first-child),.symbol code:not(:first-child),
+.var code:not(:first-child),.vars code:not(:first-child){display:inline;width:auto;margin-bottom:0}
+/* ……而这条只挡住了"别的 code 变块级"，从来没真的把第一个设成块级：各页 CSS 只给 <b>
+   写了 display:block。于是 code.m 当标签时会跟说明文字挤在同一行。缺的一半补在这里；
+   只认 .m —— 普通 <code> 还带着边框底色，撑成块级会变成一条通栏的框。 */
+.sym>code.m:first-child,.symbol>code.m:first-child,
+.var>code.m:first-child,.vars>code.m:first-child{display:block;margin-bottom:4px}
+</style>
+<!-- mathify:end -->
+</body>
+</html>

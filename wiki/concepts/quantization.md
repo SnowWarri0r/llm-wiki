@@ -1,7 +1,7 @@
 ---
 name: quantization
 type: concept
-sources: [lumine, turboquant, sana-video-2]
+sources: [lumine, turboquant, sana-video-2, m2r]
 updated: 2026-07-28
 ---
 

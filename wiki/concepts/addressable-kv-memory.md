@@ -1,7 +1,7 @@
 ---
 name: addressable-kv-memory
 type: concept
-sources: [worldtrace]
+sources: [worldtrace, m2r]
 updated: 2026-08-11
 ---
 
