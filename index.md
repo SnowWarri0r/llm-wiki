@@ -74,6 +74,7 @@
 - [Unlimited OCR 2 · 只看正在抄的那一页](wiki/papers/unlimited-ocr-2.md) — 百度一代续作(2026-10-27 仓库技术报告): 一代钉住"记多少字"(文本滑窗),二代钉住"看多少图"——SR-SWA = Page Gate(候选只留当前页涉及的块,页坐标 0/1 交替不爆位置)+ Token Sieve(块摘要打分→α-entmax→top-k,选中块 log 概率去均值当偏置加进 logit,路由器被认字损失端到端训);再配重叠一页分块预填+边界页 KV 复用钉住显存。百页级每步 7.0×/5.6×,峰值 KV 47→1.77GB;自建 MarathonDocBench(100 篇 103–300 页)77.06 vs 第二名 33.74,MPDocBench 84.59;单页持平、标题层级最弱、⚠️零消融零超参
 - [MAGI-2 Preview · 114B 的身子，6B 的饭量](wiki/papers/magi-2.md) — Sand.ai 音画联合视频生成(2026-08 技术博客+开源推理代码): 单流三模态 Transformer + 多头 LatentMoE(每 token 切 12 个 256 维头,每头 256 窄专家选 6,每层 3,072 单元激活 72);头并行让跨卡通信形状静态(∝N·H 不随 k)、IB 只搬头切片 NVLink 全分片专家;MagiMoE 融合算子、MagiMuon 按头×专家分批正交化;数据从过滤转生产+精确标注。按配置复算 113.84B/5.92B(路由专家只占激活 2.55B);preview 100 步 + refiner 5 步窗口注意力到 1080p;⚠️零评测零消融
 - [M2R · 用网格当地址，记住画过的东西](wiki/papers/m2r.md) — NVIDIA(arXiv 2611.32445,2026-11) Mesh to Remember: 灰盒子网格+首帧→实时 720p 41 FPS 多玩家视频渲染器(Cosmos3-Nano 底座);把渲染器自己的 K/V 存在网格表面格子里,格子按物体坐标系编址(物体搬走记忆跟着走、相机无关故多玩家共享、只随看过的表面增长),每格留第一次+最近一次,每个新 token 两轮投票最多取回 2 个旧 token、放在 t−8;PCA 8,192+FP8 压 18 倍;往返轨迹+全历史冻结老师做记忆蒸馏(L_DMD+0.1·L_SD);重训 FastVAE 帧率 19.2→41.1。物体恒存 91.5 vs 34.7、跨玩家一致 80.0 vs 42.6;只用合成数据单视角训练;⚠️网格必须准、玩家外观靠推理期规则
+- [PixRenderer · 不要 VAE 的流式参考渲染器](wiki/papers/pixrenderer.md) — arXiv 2612.41443(2026-12, 代码权重开源): 引擎灰盒子/语义色块/深度图→实时 720p 照片级视频(Wan2.2-TI2V-5B, 每块 12 帧 4 步);推理时两头 3D VAE 都拆:输入端 5.47M 因果卷积编码器+训练时 YCbCr 随机转色相(只学形状不学颜色)+按 α 掺噪的结构潜变量(t_S=1000(1−α),蒸完仍可调)+结构 token 每块只算一遍;输出端读冻结骨干最后一步 3072 维隐状态,26.7M 2D 卷积+时间融合解码器(快 VAE 25.7×)。同骨干对照版总分持平 60.38,单卡 4.30→2.06 s/块、显存 39→21 GiB,两卡 25.65 FPS;⚠️训练仍靠 VAE、单卡不实时、33B SolarRenderer 总分更高
 - [Generative Agents · Smallville](wiki/papers/generative-agents.md) — 给 LLM 加记忆流 + 反思 + 规划，25 个 agent 在虚拟小镇里自主生活
 - [MemGPT · LLMs as Operating Systems](wiki/papers/memgpt.md) — context 当 RAM、外部存储当硬盘，LLM 自己 function call 调度记忆
 - [Cosmos 3 · 把看懂、想象、行动装进一个世界模型](wiki/papers/cosmos-3.md) — 以“杯子放进托盘”贯穿五模态入口、MoT 双塔、联合注意力、任务 token 排列、rectified flow 手算、MRoPE 真实时间、数据清洗、Reasoner→Generator 训练接力（复制 QKV/MLP/Norm 当初始化，再换 latent、双向 mask、速度头和 MSE 把它训成去噪器）、真实 benchmark、四组消融与部署边界；统一的是架构和训练接口，不是一次前向或一套共享权重
@@ -406,6 +407,10 @@
 ### 世界模型 / 具身 Physical AI
 - [网格编址的表面记忆](wiki/concepts/mesh-addressed-surface-memory.md) — 生成的 K/V 存进网格表面小格子,格子按物体自己坐标系编号(⌊T_o(t)x/s⌋+朝向+四档尺寸);物体移动记忆跟着走、玩家间共享、只随表面增长;vs 按时间(KV cache)/按世界位置(3D 缓存)
 - [K/V 变换编码](wiki/concepts/kv-transform-coding.md) — 一个 token 全层 K/V(73,728 数)去均值/逐头标准化/投影到 8,192 个主成分/缩方差/FP8,147,456→8,192 字节 = 18 倍,一致性不掉
+- [生成式参考渲染](wiki/concepts/generative-reference-rendering.md) — 引擎/模拟器/agent 给粗结构视频,视频模型照着翻拍成照片级;交互要求快(流式、每块 0.5 秒内)+可控(跟多紧可调、颜色不泄漏)
+- [色相旋转增强](wiki/concepts/hue-rotation-augmentation.md) — YCbCr 色差平面随机转 θ:颜色全变、亮度和灰度图不变,编码器只能学形状;玫红 (0.8,0.3,0.3) 转 180° → 青 (0.099,0.599,0.599) 亮度同为 0.4495
+- [依从强度掺噪](wiki/concepts/adherence-strength-relaxation.md) — z̃=αz+(1−α)ε、t=1000(1−α):形式同流匹配加噪,骨干天然会读;噪声先淹细节后淹布局,α 一路带进蒸馏成推理旋钮
+- [隐状态直读像素](wiki/concepts/hidden-state-pixel-readout.md) — 跳过 VAE 解码器,读骨干最后一层 3072 维隐状态(输出投影前),小卷积网络放大 4× 而不是从 192 个数放大 64×;26.7M vs 555M、快 25.7×,上限是被模仿的 VAE
 - [往返轨迹的记忆蒸馏](wiki/concepts/palindromic-memory-distillation.md) — 时间缓存缩到 1 块、相机走回文路线,回程只能读记忆;冻结的全历史老师监督 L_SD,λ=0.1 平衡一致与纹理锐度
 - [Mixture-of-Transformers · MoT](wiki/concepts/mixture-of-transformers.md) — 每层两套权重(塔): AR token走reasoner塔(理解/因果)、扩散token走generator塔(生成/双向),按模态/任务路由+联合注意力对齐; vs MoE(FFN专家为省算力)/unified-transformer(单套权重); Cosmos 3 发动机
 - [World Foundation Model · WFM](wiki/concepts/world-foundation-model.md) — 学"世界接下来怎么变"的大模型,给当前+动作能模拟未来; 当Physical AI训练场/合成数据工厂/策略评估; vs视频生成(要符合物理+可动作控制)

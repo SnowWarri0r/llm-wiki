@@ -1,7 +1,7 @@
 ---
 name: pixel-diffusion-decoder
 type: concept
-sources: [pid-pixel-diffusion]
+sources: [pid-pixel-diffusion, pixrenderer]
 updated: 2026-06-17
 ---
 

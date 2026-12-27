@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>色相旋转增强 · 训练时乱转颜色，让编码器只学形状 · Concept</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..900,0..100,0..1&family=Newsreader:opsz,wght@6..72,300..700&family=Noto+Serif+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="../vendor/katex/katex-swap.min.css" rel="stylesheet" />
+<script defer src="../vendor/katex/katex.min.js"></script>
+<style>
+.concept-body .math-inline {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.concept-body .math-display {
+  max-width: 100%;
+  margin: 22px 0;
+  padding: 17px 20px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--moss);
+  border-radius: 3px;
+  background: var(--paper-3);
+  color: var(--ink);
+  text-align: center;
+  -webkit-overflow-scrolling: touch;
+}
+.page.concept[data-cat="topics"] .concept-body .math-display { border-left-color: var(--ochre); }
+.page.concept[data-cat="threads"] .concept-body .math-display { border-left-color: #6b4a8a; }
+.concept-body .math-display .katex-display { margin: 0; }
+.concept-body .tex-error { color: var(--brick); font-family: 'JetBrains Mono', monospace; }
+</style>
+<link rel="stylesheet" href="../style.css?v=43080b49" />
+</head>
+<body>
+<!-- wiki-nav:start -->
+<style>
+.wiki-nav {
+  background: #181410; color: #e8e0c8;
+  padding: 8px 22px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid #3a3128;
+  position: sticky; top: 0; z-index: 1001;
+}
+.wiki-nav a { color: #e8e0c8; text-decoration: none; border-bottom: none; }
+.wiki-nav a:hover { color: #efd6c8; }
+.wiki-nav .ws-r { color: #b8841c; }
+</style>
+<div class="wiki-nav">
+  <span><a href="../index.html">← 个人 wiki / index</a></span>
+  <span class="ws-r"><a href="../concepts.html" style="color:#b8841c;">concepts</a> · hue-rotation-augmentation</span>
+</div>
+<!-- wiki-nav:end -->
+<div class="page concept" data-cat="concepts">
+
+<header class="concept-header">
+  <span class="concept-badge cat-concept">Concept</span>
+  <h1>色相旋转增强 · 训练时乱转颜色，让编码器只学形状</h1>
+</header>
+
+<article class="concept-body">
+<h2>一句话</h2>
+<p>在 YCbCr 的色差平面上随机转一个角度：颜色全变，亮度和灰度图都不变。</p>
+<h2>直觉</h2>
+<p>语义分割图里"车是红的"只是标注工具的配色。如果编码器每次看到的车都是红的，它就会把"红"当成车的一部分编进去，渲染器于是把车也画成红的。</p>
+<p>办法是让颜色和内容之间没有稳定关系可学：每段训练数据换一套颜色。就像教小孩认形状时，每次都换不同颜色的积木，他就不会以为"三角形 = 红色"。</p>
+<p>换颜色有两个约束：亮度不能动（亮暗交界本身就是边缘），灰度图不能动（深度图、线稿没有颜色，不该被改）。直接打乱 RGB 通道会改亮度；在 YCbCr 里转色相两条都满足。</p>
+<h2>怎么做的</h2>
+<p>BT.601 把 RGB 拆成亮度和两个色差：</p>
+<div class="tex math-display" data-display="true">Y=0.299R+0.587G+0.114B,\quad \mathrm{Cb}=-0.168736R-0.331264G+0.5B,\quad \mathrm{Cr}=0.5R-0.418688G-0.081312B</div>
+<ul>
+<li><span class="tex math-inline" data-display="false">Y</span>：亮度，三个权重之和为 1。</li>
+<li><span class="tex math-inline" data-display="false">\mathrm{Cb},\mathrm{Cr}</span>：色差，每行系数之和为 0，所以灰色（<span class="tex math-inline" data-display="false">R=G=B</span>）得 0。</li>
+</ul>
+<p>把 <span class="tex math-inline" data-display="false">(\mathrm{Cb},\mathrm{Cr})</span> 当成平面上的点，绕原点转 <span class="tex math-inline" data-display="false">\theta</span>，<span class="tex math-inline" data-display="false">Y</span> 不动：</p>
+<div class="tex math-display" data-display="true">\begin{bmatrix}\mathrm{Cb}&#x27;\\ \mathrm{Cr}&#x27;\end{bmatrix}=\begin{bmatrix}\cos\theta&amp;-\sin\theta\\ \sin\theta&amp;\cos\theta\end{bmatrix}\begin{bmatrix}\mathrm{Cb}\\ \mathrm{Cr}\end{bmatrix},\qquad \theta\sim\mathcal U(-\pi,\pi)</div>
+<ul>
+<li>到原点的距离（饱和度）不变，角度（色相）变了。</li>
+<li>灰色在原点上，怎么转都还是原点。</li>
+<li>转完用逆变换 <span class="tex math-inline" data-display="false">R=Y+1.402\,\mathrm{Cr}&#x27;</span>、<span class="tex math-inline" data-display="false">G=Y-0.344136\,\mathrm{Cb}&#x27;-0.714136\,\mathrm{Cr}&#x27;</span>、<span class="tex math-inline" data-display="false">B=Y+1.772\,\mathrm{Cb}&#x27;</span> 回到 RGB，超出 0–1 的截断。</li>
+</ul>
+<p>PixRenderer 对 85% 的训练片段做这个旋转，再交给自己训的结构编码器。</p>
+<h2>数字例子</h2>
+<p>玫红色 <span class="tex math-inline" data-display="false">(0.8,0.3,0.3)</span>，转 180°：</p>
+<ol>
+<li><span class="tex math-inline" data-display="false">Y=0.299\times0.8+0.587\times0.3+0.114\times0.3=0.4495</span>；<span class="tex math-inline" data-display="false">\mathrm{Cb}=-0.0844</span>；<span class="tex math-inline" data-display="false">\mathrm{Cr}=0.25</span>。</li>
+<li><span class="tex math-inline" data-display="false">\cos180^\circ=-1,\ \sin180^\circ=0</span>，旋转矩阵是 <span class="tex math-inline" data-display="false">-\mathbf I</span>：<span class="tex math-inline" data-display="false">(\mathrm{Cb}&#x27;,\mathrm{Cr}&#x27;)=(0.0844,-0.25)</span>。</li>
+<li>回 RGB：<span class="tex math-inline" data-display="false">R=0.4495+1.402\times(-0.25)=0.099</span>，<span class="tex math-inline" data-display="false">G=0.4495-0.344136\times0.0844-0.714136\times(-0.25)=0.599</span>，<span class="tex math-inline" data-display="false">B=0.4495+1.772\times0.0844=0.599</span>。玫红变青色。</li>
+<li>验亮度：<span class="tex math-inline" data-display="false">0.299\times0.099+0.587\times0.599+0.114\times0.599=0.4495</span> ✓。</li>
+</ol>
+<p>灰色 <span class="tex math-inline" data-display="false">(0.5,0.5,0.5)</span>：<span class="tex math-inline" data-display="false">\mathrm{Cb}=\mathrm{Cr}=0</span>，转完还是 <span class="tex math-inline" data-display="false">(0.5,0.5,0.5)</span> ✓。</p>
+<p>效果（PixRenderer 表 4 / 表 9）：同一个自训编码器，不加增强颜色泄漏 40.94，加了 38.70；用 Wan 3D VAE 编码是 44.50。</p>
+<h2>链接</h2>
+<ul>
+<li><a href="../papers/pixrenderer.html">pixrenderer</a> · 结构编码器的训练增强</li>
+<li><a href="../concepts/generative-reference-rendering.html">generative-reference-rendering</a> · 颜色泄漏是这类任务的老问题</li>
+<li><a href="../concepts/video-vae.html">video-vae</a> · VAE 潜变量把颜色和几何搅在一起</li>
+</ul>
+</article>
+
+<div class="concept-backlinks">
+  <span class="label">引用此页的内容 · 2 处</span>
+  <ul><li><a href="../papers/pixrenderer.html"><span class="cat">paper</span>PixRenderer · 不要 VAE 的流式参考渲染器</a></li><li><a href="../concepts/generative-reference-rendering.html"><span class="cat">concept</span>生成式参考渲染 · 引擎管&quot;在哪、怎么动&quot;，视频模型管&quot;长什么样&quot;</a></li></ul>
+</div>
+
+<div class="colophon">
+  <span>Auto-rendered from <code>wiki/concepts/hue-rotation-augmentation.md</code></span>
+  <span>← <a href="../index.html">个人 wiki / index</a></span>
+</div>
+
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.tex').forEach(function (el) {
+    try {
+      katex.render(el.textContent.trim(), el, {
+        displayMode: el.dataset.display === 'true',
+        throwOnError: false,
+        strict: false
+      });
+    } catch (e) { el.classList.add('tex-error'); }
+  });
+});
+</script>
+<script>
+// 滚动进视口 → 给 figure 加 .play（播一次就 disconnect），驱动 .reveal/.draw/.pulse
+(function () {
+  var figs = document.querySelectorAll('figure');
+  if (!('IntersectionObserver' in window) || !figs.length) {
+    figs.forEach(function (f) { f.classList.add('play'); });
+    return;
+  }
+  var obs = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('play'); obs.unobserve(e.target); }
+    });
+  }, { threshold: 0.25 });
+  figs.forEach(function (f) { obs.observe(f); });
+})();
+</script>
+<!-- mathify:start -->
+<script>
+// 把 <code class="m"> 里的 LaTeX 渲染成 KaTeX。就这一件事。
+//
+// 这里曾经有一层 toTex()：把 unicode 松散记号(θbase / xₜ / L_G^adv)在运行时"猜"成
+// LaTeX。猜错了不报错，只是渲染成别的东西——把函数名 max 吞成 θ 的下标、把 ^adv 读成
+// "^a 加正文 dv"、把 MemGPT 的 archival_memory_search() 当成公式。而且它跟 .formula
+// 那条"手写 LaTeX 原样渲染"的路径行为不一致，同一条式子在两处会长得不一样。
+//
+// 那套转换已搬到离线（tex_migrate.py）：跑一次、用真 KaTeX 逐条校验、写回源码。
+// 错误从此出现在校验里，不再藏在渲染结果里。运行时只剩"原样渲染"，零猜测。
+(function(){
+  function run(){
+    if(!window.katex) return;
+    document.querySelectorAll('code.m').forEach(function(el){
+      if(el.dataset.mathified) return;
+      if(el.closest('pre')) return;
+      try{
+        el.innerHTML = katex.renderToString((el.textContent||'').trim(),
+                                            {throwOnError:true, displayMode:false});
+        el.dataset.mathified='1';
+        el.classList.add('mathified');
+      }catch(e){
+        console.warn('[mathify] KaTeX 拒绝:', el.textContent, e.message);
+      }
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(run,0);});
+  else setTimeout(run,0);
+})();
+</script>
+<style>
+code.mathified{border:none;background:none;padding:0;font-size:1em}
+/* 很多页写过 `.某卡片 span{display:block}` 这类后代规则。KaTeX 内部全是 <span>，
+   会被整片顶成块级，公式就一个原子一行竖着排（krea-2 的 .lap-case、drift-ar 的
+   .recipe 都栽过）。这条特异度 (0,1,1) 压得住那些页面规则（同分但注入更靠后），
+   又低于 KaTeX 自己的 .katex .vlist>span 等 (0,2,x) 规则，不会破坏它的排版。 */
+.katex span{display:inline}
+.var code.mathified,.symbol code.mathified{color:#7e2e20}
+/* 符号格子里"开头那个 code 是标签、单独成行"的样式会连说明文字里的行内 code 一起顶成
+   块级，读起来像莫名其妙的断行。只有第一个 code 该是块级。 */
+.sym code:not(:first-child),.symbol code:not(:first-child),
+.var code:not(:first-child),.vars code:not(:first-child){display:inline;width:auto;margin-bottom:0}
+/* ……而这条只挡住了"别的 code 变块级"，从来没真的把第一个设成块级：各页 CSS 只给 <b>
+   写了 display:block。于是 code.m 当标签时会跟说明文字挤在同一行。缺的一半补在这里；
+   只认 .m —— 普通 <code> 还带着边框底色，撑成块级会变成一条通栏的框。 */
+.sym>code.m:first-child,.symbol>code.m:first-child,
+.var>code.m:first-child,.vars>code.m:first-child{display:block;margin-bottom:4px}
+</style>
+<!-- mathify:end -->
+</body>
+</html>

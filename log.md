@@ -1809,3 +1809,7 @@ three.js 0.170.0 放站内 docs/vendor/three/（MIT），不走 CDN。
 ## [2026-12-17] revise | aux-loss-free-load-balancing 交互图
 
 概念页加一张"动手"图：同一个路由器（8 专家、top-2、每步 512 token、带马太效应）训 200 步，左右对比不加偏置 / 加偏置。可拖训练步、播放、切 γ（0.002 / 0.01 / 0.05）；显示每专家负载柱、偏置柱、最忙÷平均曲线，读数行拿一个 token 代入 s、s+b、Top2、权重 p，展示偏置只改选择不改权重。正文里 γ 的对比数字按模拟本身复算。
+
+## [2026-12-29] ingest | pixrenderer
+
+arXiv 2612.41443（PixRenderer，推理时不用 VAE 的流式生成式参考渲染器，代码权重数据开源）。bespoke 页 15 节 + 9 图，其中 6 张交互：Fig 02 一块 12 帧的耗时（去噪步数滑块 + 两端部件切换，4 步时对上论文 4.30 / 2.06 s）、Fig 03 YCbCr 转色相（three.js 3D 色彩空间 + 语义图/深度图画布）、Fig 04 α 掺噪（三联画布 + 边缘/布局相关）、Fig 07 块缝（逐 token vs 卷积混合，玩具 Seam）、Fig 08 时间融合时空图（四种消融对应表 5）、Fig 09 老师引导三项向量相加（α 与 w_s）；静态图：两条流程毫秒账 / 注意力遮罩 / 每 token 数值个数。公式逐符号（流匹配、BT.601 与旋转、式 1 掺噪、序列拼接、时间融合〔按开源代码写出〕、式 2 解码损失、平均速度、式 3 老师引导）；手算（64× 压缩与 880 token、4295/2058 ms 与 2.79/5.83 FPS、玫红转 180°、α 两档、一遍式缓存省 43% token 次、192/3072/12288、解码器 26,744,246 参数、融合代入、平均速度 −2.4、引导标量 4.25/4.125、两卡 0.468 s）均 python 复核；表 1–10 主要数字全列；从代码补出论文没写的解码器结构、时间融合式、6 种角色、4 步时刻表、fast 选项；排雷七条。新 concept：generative-reference-rendering、hue-rotation-augmentation、adherence-strength-relaxation、hidden-state-pixel-readout；video-vae、kv-cache、block-causal-attention、dmd-distillation、classifier-free-guidance、chunk-wise-self-forcing、flow-matching、teacher-forced-anyflow、lightweight-decoder-distillation、pixel-diffusion-decoder 补 sources。

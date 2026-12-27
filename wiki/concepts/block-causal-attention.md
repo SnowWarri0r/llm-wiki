@@ -1,7 +1,7 @@
 ---
 name: block-causal-attention
 type: concept
-sources: [wan-streamer-v01, wan-streamer-v03, interactive-avatar, causal-rcm, uniswap-av, waveforcing]
+sources: [wan-streamer-v01, wan-streamer-v03, interactive-avatar, causal-rcm, uniswap-av, waveforcing, pixrenderer]
 updated: 2026-08-19
 ---
 

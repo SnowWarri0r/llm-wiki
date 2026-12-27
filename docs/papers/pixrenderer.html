@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PixRenderer · 不要 VAE 的流式参考渲染器 — 个人 wiki</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,600;0,750;1,400;1,600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@500;600;700;800&family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f3efe8;--card:#fbf9f5;--ink:#1b1512;--ink2:#443832;--muted:#7a6c62;--rule:#c4b6a8;--sepia:#14666b;--sepia2:#d9ecec;--rust:#a83b25;--rust2:#f4d8ce;--gold:#a46c08;--gold2:#f4e4b8;--green:#3f7354;--green2:#dfece3;--navy:#2a1f1a;--navy2:#e8ddd4;--blue:#1f4e79;--blue2:#d8e4ef;--accent:#14666b}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.76 'Newsreader','Noto Serif SC',serif;-webkit-font-smoothing:antialiased}body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.3;background-image:linear-gradient(rgba(20,102,107,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(20,102,107,.06) 1px,transparent 1px);background-size:32px 32px}.page{position:relative;max-width:1180px;margin:auto;padding:58px 38px 120px}.mast{display:flex;justify-content:space-between;border-top:4px double var(--ink);border-bottom:1px solid var(--rule);padding:12px 0;color:var(--muted);font:600 11px/1.5 'JetBrains Mono';letter-spacing:2px;text-transform:uppercase}.hero{padding:58px 0 32px}.issue{display:flex;gap:14px;align-items:center;color:var(--sepia);font:700 11px/1.5 'JetBrains Mono';letter-spacing:3px;text-transform:uppercase}.issue:after{content:"";height:1px;background:var(--rule);flex:1}.hero h1{margin:18px 0 12px;font:750 clamp(46px,7.5vw,92px)/.92 'Fraunces','Noto Serif SC';letter-spacing:-.05em}.hero h1 em{color:var(--sepia);font-weight:600}.byline{color:var(--muted);font:600 12px/1.5 'JetBrains Mono';letter-spacing:1px}.dek{max-width:900px;font:italic 400 clamp(21px,2.5vw,29px)/1.43 'Fraunces','Noto Serif SC';color:var(--ink2)}.tldr,.note,.warning,.truth{margin:24px 0;padding:18px 22px;background:var(--card);border:1px solid var(--rule);border-left:5px solid var(--navy)}.warning{border-left-color:var(--rust);background:#fdf0ec}.truth{border-left-color:var(--green);background:#f0f6f1}.label{display:block;margin-bottom:5px;color:var(--navy);font:700 10px/1.5 'JetBrains Mono';letter-spacing:2px;text-transform:uppercase}.warning .label{color:var(--rust)}.truth .label{color:var(--green)}nav.toc{position:sticky;top:35px;z-index:10;display:flex;gap:7px;overflow-x:auto;margin:0 -14px 50px;padding:10px 14px;background:rgba(243,239,232,.96);border-block:1px solid var(--rule);scrollbar-width:none}nav.toc a{flex:none;padding:6px 9px;border:1px solid var(--rule);color:var(--navy);background:var(--card);font:600 10px/1.2 'JetBrains Mono';text-decoration:none}nav.toc a:hover{background:var(--sepia);color:#fff}h2{display:flex;gap:16px;align-items:baseline;margin:76px 0 20px;font:700 clamp(30px,4vw,43px)/1.1 'Fraunces','Noto Serif SC';letter-spacing:-.025em}h2 .n{min-width:55px;color:var(--sepia);font:700 11px/1.4 'JetBrains Mono';letter-spacing:2px}h3{margin:34px 0 10px;font:700 23px/1.3 'Fraunces','Noto Serif SC'}p{margin:12px 0}a{color:#0f4f53;text-decoration-thickness:1px;text-underline-offset:3px}strong{font-weight:700}.lead{font-size:22px;line-height:1.58;color:var(--ink2)}code{font:500 .88em/1.5 'JetBrains Mono';background:#e8f1f1;border:1px solid var(--rule);border-radius:3px;padding:1px 5px}.jr{vertical-align:super;margin:0 2px;padding:1px 5px;border:1px solid var(--gold);border-radius:999px;background:var(--gold2);color:#563700;text-decoration:none;font:700 9px/1.2 'JetBrains Mono'}.jr:hover{background:#614000;color:#fff}.grid2,.grid3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}.grid3{grid-template-columns:repeat(3,minmax(0,1fr))}.card{min-width:0;padding:20px;background:var(--card);border:1px solid var(--rule);box-shadow:5px 5px 0 rgba(20,102,107,.08)}.card h3{margin:8px 0 5px}.card p{font-size:16px;line-height:1.58}.tag{display:inline-block;padding:3px 8px;background:var(--navy2);color:var(--navy);font:700 10px/1.4 'JetBrains Mono';letter-spacing:1px;text-transform:uppercase}.tag.rust{background:var(--rust2);color:#7b291a}.tag.gold{background:var(--gold2);color:#634000}.tag.green{background:var(--green2);color:#285438}.tag.sepia{background:var(--sepia2);color:#0c4447}figure{margin:38px 0;padding:28px;background:rgba(251,249,245,.92);border:1px solid var(--rule);box-shadow:8px 8px 0 rgba(20,102,107,.09);overflow:hidden}figcaption{display:flex;justify-content:space-between;gap:16px;margin-bottom:22px;padding-bottom:12px;border-bottom:1px dashed var(--rule);color:var(--muted);font:600 11px/1.4 'JetBrains Mono';letter-spacing:1.3px;text-transform:uppercase}figcaption b{color:var(--rust)}.formula{margin:18px 0;padding:21px 16px;overflow-x:auto;text-align:center;background:#132426;color:#fff;border-left:6px solid var(--gold);font-size:1.12em}.formula .katex{color:#fff}.vars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}.vars>div{min-width:0;padding:10px 12px;background:var(--card);border:1px solid var(--rule);font-size:14px}.vars code{display:block;margin-bottom:4px;color:#0f4f53}.calc{counter-reset:step;display:grid;gap:8px;margin:18px 0}.step{position:relative;padding:13px 14px 13px 56px;background:#fff;border:1px solid var(--rule);font-size:15px}.step:before{counter-increment:step;content:counter(step,decimal-leading-zero);position:absolute;left:16px;top:14px;color:var(--sepia);font:700 11px/1.5 'JetBrains Mono'}.step b{display:block;color:var(--navy)}.scroll{overflow-x:auto;margin:18px 0;border:1px solid var(--rule)}table{width:100%;border-collapse:collapse;background:var(--card);font-size:14px;white-space:nowrap}th,td{padding:10px 12px;border-bottom:1px solid var(--rule);text-align:right}th:first-child,td:first-child{text-align:left}thead th{position:sticky;top:0;background:var(--navy);color:#fff;font:600 10px/1.4 'JetBrains Mono';letter-spacing:.7px}.win{background:var(--green2);color:#1f5237;font-weight:700}.lose{background:var(--rust2);color:#7c2b1d}.gloss{margin-top:76px;padding-top:30px;border-top:3px double var(--ink)}.gloss ol{list-style:none;padding:0;counter-reset:g}.gloss li{position:relative;padding:13px 10px 13px 48px;border-bottom:1px dashed var(--rule);font-size:15px}.gloss li:before{counter-increment:g;content:counter(g,decimal-leading-zero);position:absolute;left:7px;color:var(--sepia);font:700 10px/1.8 'JetBrains Mono'}.gloss .term{font-weight:700;color:var(--navy)}.sources{margin-top:54px;padding:22px;background:var(--card);border:1px solid var(--rule);font-size:14px}.sources li{margin:7px 0}
+@media(max-width:850px){.page{padding:34px 18px 90px}.grid3{grid-template-columns:1fr}.vars{grid-template-columns:1fr}figcaption{display:block}figcaption b{display:block;margin-top:5px}}
+@media(max-width:520px){body{font-size:17px}.page{padding-inline:12px}.hero h1{font-size:46px}figure{padding:18px 12px}.grid2,.grid3{grid-template-columns:1fr}.mast .r{display:none}}
+pre{margin:18px 0;padding:16px 18px;overflow-x:auto;background:#132426;color:#e8f1f1;font:500 14px/1.6 'JetBrains Mono',monospace}
+pre{margin:18px 0;padding:16px 18px;overflow-x:auto;background:#132426;color:#e8f1f1;font:500 14px/1.6 'JetBrains Mono',monospace}
+ul,ol{padding-left:1.3em}li{margin:6px 0}
+figure svg{width:100%;height:auto;display:block}
+svg text{font-family:'Noto Sans SC','JetBrains Mono',sans-serif;text-anchor:middle;fill:#1b1512}
+svg .t1{font-size:17px;font-weight:700}svg .t2{font-size:15px}svg .t3{font-size:13px}svg .t3w{font-size:13px;fill:#fff;font-weight:600}svg .t3wr{font-size:13px;fill:#fff;text-anchor:end;font-weight:600}
+svg .t4{font-size:12px;fill:#7a6c62}svg .t4l{font-size:12px;fill:#443832;text-anchor:start}svg .t4r{font-size:13px;fill:#443832;text-anchor:end}svg .t3l{font-size:13px;text-anchor:start}
+svg .t2r{font-size:15px;fill:#a83b25;font-weight:600}svg .t2g{font-size:15px;fill:#3f7354;font-weight:700}
+svg .bx{fill:#fbf9f5;stroke:#7a6c62;stroke-width:1.5}svg .acc{fill:#dcecec;stroke:#14666b;stroke-width:2.5}
+svg .warn{fill:#fdf0ec;stroke:#a83b25;stroke-width:1.5}svg .sink{fill:#f4e4b8;stroke:#a46c08}svg .old{fill:#e8e3dc;stroke:#c4b6a8}
+svg .seen{fill:#14666b;stroke:#14666b}svg .win{fill:#dcecec;stroke:#14666b;stroke-width:1.5}svg .cur{fill:#3f7354;stroke:#3f7354}
+svg .obj{fill:#7a6c62;stroke:#443832}svg .ghost{fill:#f4d8ce;stroke:#a83b25;stroke-dasharray:5 4}svg .empty{fill:none;stroke:#7a6c62;stroke-dasharray:5 4}
+svg .floor{fill:#f6f3ee;stroke:#c4b6a8}svg .cellhi{fill:none;stroke:#a83b25;stroke-width:3}svg .lock{fill:#f4e4b8;stroke:#a46c08}
+svg .grid{stroke:#c4b6a8;stroke-width:1.5}svg .axis{stroke:#443832;stroke-width:1.5}svg .br{stroke:#443832;stroke-width:2}svg .div{stroke:#c4b6a8;stroke-dasharray:6 5}
+svg .ar{stroke:#443832;stroke-width:2;fill:none;marker-end:url(#ah)}svg .ar2{stroke:#a83b25;stroke-width:2;fill:none;marker-end:url(#ah2)}
+svg .v1{fill:#14666b}svg .v2{fill:#7fb7b9}svg .v3{fill:#d9a536}
+svg .barA{fill:#7a6c62}svg .barB{fill:#c4b6a8}svg .barC{fill:#14666b}
+tr.win td{background:#dcecec;font-weight:700;color:#0c4447}
+.lab .ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:14px 0 6px;font:500 13px/1.4 'JetBrains Mono','Noto Sans SC',monospace;color:var(--ink2)}
+.lab input[type=range]{width:230px;max-width:60vw;accent-color:var(--accent);vertical-align:middle}
+.lab button{font:600 12px/1.2 'Noto Sans SC',sans-serif;padding:6px 11px;border:1px solid var(--rule);background:#fff;color:var(--ink2);cursor:pointer}
+.lab button.on{background:var(--accent);color:#fff;border-color:var(--accent)}.lab button.play{border-color:var(--accent);color:var(--accent)}
+.lab .seg{display:inline-flex;align-items:center}.lab .seg i{font-style:normal;margin-right:8px;color:var(--muted)}.lab .seg button+button{border-left:none}
+.lab-2v{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lab .vt{font:700 13px 'Noto Sans SC',sans-serif;text-align:center;margin-bottom:4px}
+.lab{min-width:0;max-width:100%}.lab-2v>div,.lab .readout,.lab .readout .row{min-width:0}
+.lab .v3d{border:1px solid var(--rule);min-height:300px;cursor:grab;touch-action:pan-y;overflow:hidden;min-width:0}.lab .v3d canvas{display:block;width:100%}
+.readout{border-top:1px dashed var(--rule);margin-top:10px;padding-top:8px;font-size:15px}
+.readout .row{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:3px 0;overflow-x:auto}
+.readout .k{font:600 12px 'Noto Sans SC',sans-serif;color:var(--muted);min-width:124px}
+.readout .ok{color:var(--green);font-weight:700;font-size:14px}.readout .bad{color:var(--rust);font-weight:700;font-size:14px}.readout .k2{font-size:13px;color:var(--muted)}
+.c-acc{color:var(--accent)}.c-gold{color:var(--gold)}.c-rust{color:var(--rust)}.c-green{color:var(--green)}
+.lab .legend{font-size:14px;line-height:1.6;color:var(--muted);margin:8px 0 0}.nogl{padding:40px 16px;text-align:center;color:var(--muted)}
+@media(max-width:850px){.lab-2v{grid-template-columns:1fr}}
+svg .t2g{font-size:15px;fill:#14666b;font-weight:700}
+</style>
+<!-- katex-head:start -->
+<link href="../vendor/katex/katex-swap.min.css" rel="stylesheet" />
+<script defer src="../vendor/katex/katex.min.js"></script>
+<!-- katex-head:end -->
+</head>
+<body>
+<!-- wiki-nav:start -->
+<style>
+.wiki-nav {
+  background: #181410; color: #e8e0c8;
+  padding: 8px 22px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid #3a3128;
+  position: sticky; top: 0; z-index: 1001;
+}
+.wiki-nav a { color: #e8e0c8; text-decoration: none; border-bottom: none; }
+.wiki-nav a:hover { color: #efd6c8; }
+.wiki-nav .ws-r { color: #b8841c; }
+</style>
+<div class="wiki-nav">
+  <span><a href="../index.html">← 个人 wiki / index</a></span>
+  <span class="ws-r"><a href="../papers.html" style="color:#b8841c;">papers</a> · pixrenderer</span>
+</div>
+<!-- wiki-nav:end -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#443832"/></marker><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a83b25"/></marker></defs></svg>
+<main class="page">
+<div class="mast"><span>GENERATIVE REFERENCE RENDERING · STREAMING VIDEO · VAE-FREE · FIELD NOTES</span><span class="r">NUS SHOW LAB 等 · ARXIV 2612.41443 · 2026-12</span></div>
+<header class="hero">
+  <div class="issue">引擎里的灰盒子 → 实时照片级视频 · 两头的 3D VAE 都拆掉</div>
+  <h1>PixRenderer<br><em>不要 VAE 的流式参考渲染器</em></h1>
+  <p class="byline">Guian Fang, Dongyue Lu, Shengju Qian, Hanlin Chen, Dixuan Lin, Junchao Huang, Lutao Jiang, Yuchao Gu, Xin Wang, Mike Zheng Shou · arXiv 2612.41443（2026-12）· 代码与权重已开源</p>
+  <p class="dek">游戏引擎、物理模拟器、写代码的 AI agent 都能很快搭出"会动的世界"，可画面只是灰盒子、语义色块、深度图或骨架。PixRenderer 把这种粗画面一边收一边"翻拍"成 720p 的照片级视频，每 12 帧出一块：动作和布局听参考的，长相听文字和参考图的。它把视频模型两头的 3D VAE 都拆了，单卡快一倍、显存省近一半，两张工作站卡上跑到 25.65 FPS，比 24 fps 播放还快。</p>
+</header>
+<div class="tldr"><span class="label">TL;DR</span>
+<p><strong>要解决的矛盾：</strong>交互场景要两样东西——<strong>快</strong>（每一块画面要马上出来）和<strong>可控</strong>（参考可能是精确的深度图，也可能只是几个粗盒子，跟得多紧要能调，色块的颜色还不能渗进画面）。现有渲染器在扩散骨干两头各挂一个 3D VAE：输入端编码参考视频慢，还把色块颜色带进画面；输出端蒸馏到 4 步以后，VAE 解码一块要 1.93 秒，比 4 步去噪加起来还长。</p>
+<p><strong>这篇的做法：</strong>输入端换成 5.47M 的因果卷积编码器，训练时随机旋转参考的色相，它就只学形状不学颜色；再给结构潜变量按用户设的强度 α 掺噪声，α 一直保留到 4 步学生里当推理期旋钮；结构 token 每块只过一遍骨干。输出端不解潜变量，直接读冻结骨干最后一层的隐状态，用 26.7M 的 2D 卷积解码器加一个时间融合模块出 720p 像素，比 3D VAE 解码快 25.7 倍。</p>
+<p><strong>结果：</strong>和只差在"两头有没有 3D VAE"的对照版比，WorldDraft 总分持平（60.38），单卡一块从 4.30 秒降到 2.06 秒，峰值显存 39 → 21 GiB，响应快 2.3 倍；颜色泄漏 44.50 → 38.96。同为 5B 的流式 EdenLive 只有 49.27 分。</p>
+</div>
+
+<nav class="toc"><a href="#misread">00 先排雷</a><a href="#why">01 干嘛用</a><a href="#prelim">02 前置</a><a href="#hue">03 色相旋转</a><a href="#alpha">04 依从强度</a><a href="#seq">05 序列与缓存</a><a href="#hidden">06 读隐状态</a><a href="#conv">07 2D 卷积</a><a href="#fuse">08 时间融合</a><a href="#dectrain">09 解码器怎么训</a><a href="#train">10 四阶段训练</a><a href="#data">11 数据</a><a href="#results">12 实验</a><a href="#limits">13 局限</a><a href="#verdict">14 判断</a></nav>
+
+<section id="misread">
+<h2><span class="n">§ 00</span>先纠正七个容易读错的点</h2>
+<div class="grid2">
+  <div class="card"><span class="tag rust">VAE-free</span><h3>只是推理时不用，训练时 3D VAE 还在</h3><p>骨干本身就是在 Wan 的 VAE 潜空间里训练的；新解码器的学习目标也是 3D VAE 解出来的画面。拆掉的是<strong>推理时</strong>两头的 VAE 编码器和解码器，不是整个系统从此和 VAE 无关。</p></div>
+  <div class="card"><span class="tag rust">编码器</span><h3>结构编码器不是"小号 VAE"</h3><p>它把参考视频直接压到骨干的潜变量网格上（48 通道，每格管 16×16 像素 × 4 帧），但只负责传形状，从来不需要解码回去，所以可以放心把颜色丢掉。外观图另有一个同结构的编码器。</p></div>
+  <div class="card"><span class="tag gold">画质口径</span><h3>"同等画质"指 WorldDraft 总分相同</h3><p>两者都是 60.38，分项各有高低（世界保持 60.22 对 61.32）。只看像素保真，3D VAE 的 LPIPS 仍然更低（0.1390 对 0.1545），细轮廓更锐一点。</p></div>
+  <div class="card"><span class="tag gold">实时口径</span><h3>实时要两张卡</h3><p>单卡 BF16 是 5.83 FPS。25.65 FPS 是两张工作站卡流水并行，同一份权重换 FP8 和 SageAttention，第一块 4 步、之后每块 3 步，缓存也缩短。论文没写是哪款 GPU。</p></div>
+  <div class="card"><span class="tag sepia">体型冲突</span><h3>"不被盒子带歪体型"主要靠训练</h3><p>带 3D VAE 的对照版用同样的加噪、粗化数据训出来，头身比误差 0.0764，本文 0.0733，差得不多。这一项的功劳在训练数据和 α，不在拆 VAE。</p></div>
+  <div class="card"><span class="tag sepia">谁更强</span><h3>33B 的 SolarRenderer 总分更高</h3><p>流式 4 步下 SolarRenderer 64.11，本文 60.38。本文赢的是颜色泄漏（38.96 对 78.91）、体型冲突、速度和体量；在"同为 5B 的流式渲染器"里它领先。</p></div>
+  <div class="card"><span class="tag green">新意在哪</span><h3>"读隐状态出像素"不是首创</h3><p>FastFrames 已经在冻结的自回归骨干上挂卷积头读隐状态。本文的增量是：2D 卷积先跨 token 混合再上采样（消掉块缝）、时间融合防闪烁、输入端也去掉 VAE，并且放进流式参考渲染这个场景里。</p></div>
+</div>
+</section>
+
+<section id="why">
+<h2><span class="n">§ 01</span>它是拿来干嘛的：给引擎里的灰盒子当实时摄影师</h2>
+<p class="lead">做一个能玩的虚拟世界，"世界怎么动"和"画面像不像真的"可以分开交给两样东西。</p>
+<p>游戏引擎、物理模拟器、写代码的 agent 擅长前一件：物体在哪、怎么动、镜头怎么走，都是确定的、可编程的，而且不会漂。它们不擅长后一件，搭得快的场景往往只有灰盒子、平涂色块或者深度图。<strong>生成式参考渲染</strong><a class="jr" href="#g-01">01</a>就是把这种粗画面当作<strong>结构参考</strong><a class="jr" href="#g-02">02</a>交给视频模型，让它照着结构"翻拍"出照片级视频：布局、动作、镜头听参考的，长相交给文字提示和一张可选的参考图。</p>
+<p>拿来干嘛：给交互游戏套一层真实感画面、实时看仿真结果、agent 搭场景时边改边看。这类用法对渲染器提两个要求：</p>
+<ul>
+  <li><strong>快。</strong>画面得一块一块地流出来（因果流式），每块从参考到来到画面出来的延迟要短，单卡显存要低。</li>
+  <li><strong>可控。</strong>参考的精细程度差别很大，从像素级准确的深度图，到几个粗糙的盒子、一个火柴人。盒子只该告诉模型"人在这儿、往那儿走"，不该把人画成方的；语义色块里随手选的红色绿色，也不该原样出现在画面里。</li>
+</ul>
+<p>现有渲染器在这两点上都被同一个部件拖累：扩散骨干两头的 3D VAE<a class="jr" href="#g-03">03</a>。</p>
+<figure id="fig-why">
+<figcaption><span>Fig 01 · 一块 12 帧在单卡上的流程：两头有 VAE vs 两头都换掉</span><b>数字来自论文图 2a 与表 6、表 9（毫秒，BF16）</b></figcaption>
+<svg viewBox="0 0 960 330" role="img" aria-label="带 3D VAE 与不带 3D VAE 的单块流程与耗时">
+  <text x="20" y="34" class="t4l">带 3D VAE 的对照版：一块 4.30 秒</text>
+  <rect x="20" y="46" width="150" height="70" class="warn"/><text x="95" y="74" class="t3">3D VAE 编码参考</text><text x="95" y="98" class="t2r">405 ms</text>
+  <line x1="170" y1="81" x2="200" y2="81" class="ar"/>
+  <rect x="205" y="46" width="230" height="70" class="bx"/><text x="320" y="74" class="t3">DiT 去噪 4 步</text><text x="320" y="98" class="t2">1,406 ms</text>
+  <line x1="435" y1="81" x2="465" y2="81" class="ar"/>
+  <rect x="470" y="46" width="150" height="70" class="bx"/><text x="545" y="74" class="t3">写 KV 缓存</text><text x="545" y="98" class="t2">556 ms</text>
+  <line x1="620" y1="81" x2="650" y2="81" class="ar"/>
+  <rect x="655" y="46" width="285" height="70" class="warn"/><text x="797" y="74" class="t3">3D VAE 解码 · 555M 参数</text><text x="797" y="98" class="t2r">1,928 ms</text>
+  <text x="20" y="168" class="t4l">PixRenderer：一块 2.06 秒</text>
+  <rect x="20" y="180" width="150" height="70" class="acc"/><text x="95" y="208" class="t3">5.47M 结构编码器</text><text x="95" y="232" class="t2g">14.8 ms</text>
+  <line x1="170" y1="215" x2="200" y2="215" class="ar"/>
+  <rect x="205" y="180" width="230" height="70" class="bx"/><text x="320" y="208" class="t3">同一个 DiT 去噪 4 步</text><text x="320" y="232" class="t2">1,404 ms</text>
+  <line x1="435" y1="215" x2="465" y2="215" class="ar"/>
+  <rect x="470" y="180" width="150" height="70" class="bx"/><text x="545" y="208" class="t3">写 KV 缓存</text><text x="545" y="232" class="t2">564 ms</text>
+  <line x1="620" y1="215" x2="650" y2="215" class="ar"/>
+  <rect x="655" y="180" width="285" height="70" class="acc"/><text x="797" y="208" class="t3">26.7M 隐状态解码器</text><text x="797" y="232" class="t2g">75.1 ms</text>
+  <text x="480" y="292" class="t3">VAE 两头合计 2,333 ms，占一块的 54%；换掉后两头合计 90 ms，占 4%</text>
+  <text x="480" y="316" class="t4">12 帧 ÷ 4.30 s = 2.79 FPS　→　12 帧 ÷ 2.06 s = 5.83 FPS</text>
+</svg>
+</figure>
+<p>图里两行的骨干一模一样，差别全在两头：</p>
+<ul>
+  <li><strong>输入端</strong>：参考视频先过 3D VAE 编码器（405 ms），而 VAE 的潜变量把颜色和几何搅在一起，色块的颜色于是漏进画面。以前的上下文式渲染器还要在<strong>每一个</strong>去噪步把结构 token 重算一遍，结构跟多紧也是写死的，粗盒子会把角色的体型压歪。</li>
+  <li><strong>输出端</strong>：蒸馏把去噪压到 4 步以后，VAE 解码（1,928 ms）反而成了最慢、最吃显存的一环。</li>
+</ul>
+<p>PixRenderer 两头各换一套：输入端是"不用 VAE 的上下文结构条件"（§03–§05），输出端是"读骨干特征的流式解码器"（§06–§09），中间的骨干照常做四阶段蒸馏（§10）。算一下账：<code class="m">405+1406+556+1928=4295</code> ms，<code class="m">14.8+1404+564+75.1\approx2058</code> ms，和论文报的 4.30 s、2.06 s 对得上；每块 12 帧，帧率就是 <code class="m">12/4.30=2.79</code> 和 <code class="m">12/2.06=5.83</code> FPS，正是表 4 里的两个数。</p>
+</section>
+
+<section id="prelim">
+<h2><span class="n">§ 02</span>前置：潜变量、流匹配、一块一块地生成</h2>
+<p class="lead">PixRenderer 改造的是现成的视频生成模型 Wan2.2-TI2V-5B。要看懂它拆 VAE 拆在哪、为什么能拆，先把底座的四件事铺好。</p>
+
+<h3>2.1 VAE 与潜变量：先压小，再生成</h3>
+<p>视频模型不直接在像素上生成。它先用一个 VAE 把视频压成小得多的<strong>潜变量</strong>，在潜变量上做生成，最后再用 VAE 解码器还原成像素。Wan2.2-TI2V-5B 的 VAE 把每 <strong>4 帧 × 16×16 像素</strong>压成一个潜变量格子，格子里是 48 个数（48 个通道）。</p>
+<p>算一下压缩比：一个格子对应 <code class="m">16\times16\times3\times4=3072</code> 个像素数值（3 是 RGB），压成 48 个数，缩小 64 倍。720p 这里指 1280×704，潜变量网格就是 <code class="m">1280/16=80</code> 列、<code class="m">704/16=44</code> 行。</p>
+<p>扩散骨干是一个 DiT<a class="jr" href="#g-04">04</a>（扩散 Transformer），它再把每 2×2 个潜变量格子拼成一个 <strong>token</strong>：一个 token 管 32×32 像素 × 4 帧，每一"潜变量帧"有 <code class="m">40\times22=880</code> 个 token。PixRenderer 每块生成 12 帧 = 3 个潜变量帧 = 2,640 个视频 token。</p>
+
+<h3>2.2 流匹配：从噪声沿直线走到画面</h3>
+<p>骨干的训练目标是流匹配<a class="jr" href="#g-05">05</a>（论文用的是 rectified flow，即直线路径的版本）：</p>
+<div class="formula">\mathbf x_t=(1-t)\,\mathbf x_0+t\,\boldsymbol\epsilon,\qquad \mathcal L=\mathbb E_{\mathbf x_0,\boldsymbol\epsilon,t}\big\|v_\theta(\mathbf x_t,t)-(\boldsymbol\epsilon-\mathbf x_0)\big\|_2^2</div>
+<div class="vars">
+  <div><code class="m">\mathbf x_0</code>干净的潜变量（训练视频压出来的）。下标 0 表示"在数据这一端"，不是乘以 0。</div>
+  <div><code class="m">\boldsymbol\epsilon</code>同形状的标准高斯噪声，<code class="m">\boldsymbol\epsilon\sim\mathcal N(0,\mathbf I)</code>。</div>
+  <div><code class="m">t\in[0,1]</code>噪声时刻：0 是干净数据，1 是纯噪声。代码里乘 1000 喂给网络，所以网络看到的时刻是 0–1000。</div>
+  <div><code class="m">\mathbf x_t</code>干净数据和噪声按 <code class="m">1-t</code> 与 <code class="m">t</code> 混出来的中间状态。</div>
+  <div><code class="m">v_\theta</code>要训的网络（参数 <code class="m">\theta</code>），输入加噪状态和时刻，预测速度。</div>
+  <div><code class="m">\boldsymbol\epsilon-\mathbf x_0</code>目标速度：<code class="m">\mathbf x_t</code> 对 <code class="m">t</code> 求导得 <code class="m">-\mathbf x_0+\boldsymbol\epsilon</code>，是常数，直线上处处一样。</div>
+  <div><code class="m">\|\cdot\|_2^2</code>下面的 2 是 L2 范数（各分量平方和再开根），上面的 2 再平方，合起来就是各分量差的平方和。</div>
+  <div><code class="m">\mathbb E</code>对随机抽到的数据、噪声、时刻取平均。</div>
+</div>
+<p>用一个数走一遍：<code class="m">x_0=2</code>、<code class="m">\epsilon=-1</code>、<code class="m">t=0.25</code>。混合态 <code class="m">x_t=0.75\times2+0.25\times(-1)=1.25</code>；目标速度 <code class="m">-1-2=-3</code>。生成时是从噪声往数据走，也就是沿 <code class="m">t</code> 减小的方向走完剩下的 0.25：<code class="m">1.25-0.25\times(-3)=2</code>，正好回到 <code class="m">x_0</code> ✓。这条"干净数据和噪声按比例混合、再告诉网络混了多少"的公式，§04 会原样再用一次。</p>
+
+<h3>2.3 少步蒸馏与分块流式：一块一块往下生成</h3>
+<p>原版模型要走几十步才能从噪声走到画面。<strong>少步蒸馏</strong><a class="jr" href="#g-06">06</a>训一个学生，用 4 步走完老师几十步的路。交互场景还要求画面<strong>边生成边播放</strong>，所以再改成<strong>分块因果流式</strong><a class="jr" href="#g-07">07</a>生成：每次只生成一块（12 帧），这一块只看已经生成的前面几块，不看未来。</p>
+<p>"看前面的块"靠注意力。前面每块的 key/value 算一次就存起来，这就是 KV cache<a class="jr" href="#g-08">08</a>；为了不让它无限长，只保留最近 9 个潜变量帧，外加永远留着的第一块（3 个潜变量帧）当注意力锚点（attention sink<a class="jr" href="#g-09">09</a>）。所以每块的视频 token 能看到 <code class="m">3+9=12</code> 个潜变量帧的历史，显存不随视频变长而增长。</p>
+<p>步数一少，原来不起眼的 VAE 就露出来了。下面这张图可以自己拖：步数从 48 拖到 4，看 VAE 那两段在一块里占的比例怎么变；再把两头换掉，看总时长离"实时线"还有多远。</p>
+<figure class="lab" id="lab-lat">
+<figcaption><span>Fig 02 · 动手：一块 12 帧的时间花在哪</span><b>4 步时的数字取自论文图 2a；其他步数按每步约 351 ms 线性外推，示意</b></figcaption>
+<svg id="lat-svg" viewBox="0 0 960 300" role="img" aria-label="一块的耗时分解随去噪步数和两端部件变化"></svg>
+<div class="ctl"><label>去噪步数 <input type="range" id="lat-n" min="1" max="48" step="1" value="4"></label>
+<span class="seg" id="lat-enc"><i>输入端</i><button data-v="vae">3D VAE 编码</button><button data-v="ours">轻量编码器</button></span>
+<span class="seg" id="lat-dec"><i>输出端</i><button data-v="vae">3D VAE 解码</button><button data-v="ours">隐状态解码器</button></span></div>
+<div class="readout" id="lat-ro"></div>
+<p class="legend">每条横条是一块的耗时，从左到右依次是编码、去噪、写 KV 缓存、解码。<b class="c-rust">红</b>=3D VAE，<b class="c-acc">青</b>=轻量替代件，灰=骨干。竖虚线是"实时线"：12 帧按 24 fps 播放只要 0.5 秒，一块的耗时短于它才追得上播放。</p>
+</figure>
+<p>拖到 48 步时，VAE 两头只占一成出头，去噪是大头，砍 VAE 不划算；拖到 4 步，VAE 占一半以上，再怎么压骨干也只能快一倍以内。这就是论文的出发点：<strong>蒸馏以后，瓶颈换了位置</strong>。两头都换掉以后单卡还是 2.06 秒一块，离 0.5 秒的实时线差 4 倍，剩下的靠两张卡、FP8 和后续块少走一步来补（§12.1）。</p>
+
+<h3>2.4 结构参考怎么喂给骨干：拼进同一个序列</h3>
+<p>给视频模型加条件有两条路。一条是"分支式"：复制一份骨干专门读条件（ControlNet、VACE 这类），参数和计算都翻倍。另一条是"序列式"：把条件也变成 token，和要生成的视频 token 拼成一条长序列，一起做自注意力，靠位置编码告诉模型"哪个条件 token 对应画面哪里"。PixRenderer 沿用前作 SolarRenderer 的序列式：</p>
+<div class="formula">\big[\,R,\;\tilde{\mathbf z}_S(\alpha),\;X_t\,\big]</div>
+<div class="vars">
+  <div><code class="m">R</code>外观 token：可选参考图压出来的一帧 token。没有参考图时换成一个学出来的"空"token。</div>
+  <div><code class="m">\tilde{\mathbf z}_S(\alpha)</code>结构 token：结构参考视频压成潜变量、再按强度 <code class="m">\alpha</code> 掺过噪声的版本。怎么压见 §03，怎么掺见 §04。</div>
+  <div><code class="m">X_t</code>正在去噪的视频 token，处在噪声时刻 <code class="m">t</code>。</div>
+  <div><code class="m">[\cdot,\cdot,\cdot]</code>沿序列方向拼接：三段 token 首尾相连成一条序列，一起进 Transformer。</div>
+</div>
+<p>以前的做法是让结构视频也过同一个 3D VAE 变成潜变量。§03–§05 分别回答三个问题：不用 VAE 怎么把结构压成潜变量；怎么让"跟多紧"可调；拼进序列以后怎么只算一次。</p>
+</section>
+
+<section id="hue">
+<h2><span class="n">§ 03</span>输入端①：训练时乱转色相，编码器只学形状</h2>
+<p class="lead">结构参考里的颜色大多是随手定的：语义分割图里"车"是红色，只是因为标注工具这么配；3D 包围盒的颜色也一样。可 VAE 的潜变量把颜色和几何搅在一起，渲染器看到红色色块，就容易把车也画成红的。这叫<strong>颜色泄漏</strong><a class="jr" href="#g-10">10</a>。</p>
+<p>PixRenderer 的办法很直接：自己训一个结构编码器，训练时每段参考都换一次色相，让"颜色"和"内容"之间没有任何稳定关系可学，编码器就只剩边缘和形状可依赖。换色相不能随便换，要满足两条：<strong>亮度不变</strong>（亮暗交界本身就是边缘，不能破坏），<strong>灰度图不变</strong>（深度图、线稿没有颜色，不该被改）。在 YCbCr<a class="jr" href="#g-11">11</a> 颜色空间里转一个角度，两条正好都满足。</p>
+<p>先把 RGB 换算成一个亮度 <code class="m">Y</code> 加两个色差 <code class="m">\mathrm{Cb},\mathrm{Cr}</code>（BT.601 标准，系数取自开源代码）：</p>
+<div class="formula">\begin{aligned}Y&amp;=0.299R+0.587G+0.114B\\ \mathrm{Cb}&amp;=-0.168736R-0.331264G+0.5B\\ \mathrm{Cr}&amp;=0.5R-0.418688G-0.081312B\end{aligned}</div>
+<div class="vars">
+  <div><code class="m">R,G,B</code>像素的红绿蓝分量，取值 0–1。</div>
+  <div><code class="m">Y</code>亮度：三色加权和，权重之和为 1，绿色权重最大，因为人眼对绿最敏感。</div>
+  <div><code class="m">\mathrm{Cb}</code>"偏蓝多少"：每行系数加起来是 0，所以灰色（<code class="m">R=G=B</code>）一定得 0。</div>
+  <div><code class="m">\mathrm{Cr}</code>"偏红多少"：同样系数和为 0，灰色得 0。</div>
+</div>
+<p><code class="m">(\mathrm{Cb},\mathrm{Cr})</code> 可以看成一个平面上的点：离原点越远颜色越饱和，绕原点的角度就是色相。转色相就是把这个点绕原点转一个角度，亮度 <code class="m">Y</code> 不动（论文附录式 4）：</p>
+<div class="formula">\begin{bmatrix}\mathrm{Cb}'\\ \mathrm{Cr}'\end{bmatrix}=\begin{bmatrix}\cos\theta&amp;-\sin\theta\\ \sin\theta&amp;\cos\theta\end{bmatrix}\begin{bmatrix}\mathrm{Cb}\\ \mathrm{Cr}\end{bmatrix},\qquad \theta\sim\mathcal U(-\pi,\pi)</div>
+<div class="vars">
+  <div><code class="m">\theta</code>旋转角，每段训练片段随机抽一个。</div>
+  <div><code class="m">\mathcal U(-\pi,\pi)</code>在 −180° 到 180° 之间均匀随机，各种色相机会均等。</div>
+  <div><code class="m">\begin{bmatrix}\cos\theta&amp;-\sin\theta\\ \sin\theta&amp;\cos\theta\end{bmatrix}</code>二维旋转矩阵：把点绕原点逆时针转 <code class="m">\theta</code>，到原点的距离不变，所以饱和度不变。论文记作 <code class="m">Q_\theta\in\mathrm{SO}(2)</code>，SO(2) 就是"所有二维旋转"的集合。</div>
+  <div><code class="m">\mathrm{Cb}',\mathrm{Cr}'</code>转完的色差，和原来的 <code class="m">Y</code> 一起换算回 RGB。</div>
+</div>
+<p>手算一个：一块玫红色色块 <code class="m">(R,G,B)=(0.8,0.3,0.3)</code>。</p>
+<div class="calc">
+  <div class="step"><b>换到 YCbCr</b><code class="m">Y=0.299\times0.8+0.587\times0.3+0.114\times0.3=0.4495</code>；<code class="m">\mathrm{Cb}=-0.168736\times0.8-0.331264\times0.3+0.5\times0.3=-0.0844</code>；<code class="m">\mathrm{Cr}=0.5\times0.8-0.418688\times0.3-0.081312\times0.3=0.25</code>。</div>
+  <div class="step"><b>转 180°</b><code class="m">\cos180^\circ=-1</code>、<code class="m">\sin180^\circ=0</code>，矩阵就是 <code class="m">-\mathbf I</code>，两个色差直接变号：<code class="m">(\mathrm{Cb}',\mathrm{Cr}')=(0.0844,-0.25)</code>。</div>
+  <div class="step"><b>换回 RGB</b>（BT.601 逆变换）<code class="m">R=Y+1.402\,\mathrm{Cr}'=0.4495-0.3505=0.099</code>；<code class="m">G=Y-0.344136\,\mathrm{Cb}'-0.714136\,\mathrm{Cr}'=0.599</code>；<code class="m">B=Y+1.772\,\mathrm{Cb}'=0.599</code>。玫红变成了青色。</div>
+  <div class="step"><b>验亮度</b><code class="m">0.299\times0.099+0.587\times0.599+0.114\times0.599=0.4495</code>，和转之前一样 ✓。换一块灰色 <code class="m">(0.5,0.5,0.5)</code>：<code class="m">\mathrm{Cb}=\mathrm{Cr}=0</code>，原点怎么转都还是原点，深度图原样通过 ✓。</div>
+</div>
+<p>下面这张 3D 图把这件事摆出来：竖轴是亮度 <code class="m">Y</code>，水平面是 <code class="m">(\mathrm{Cb},\mathrm{Cr})</code>。拖角度时，彩色点在各自的高度上绕竖轴转圈，灰色点钉在轴上不动；右边是一张语义色块图和一张深度图，色块跟着换色，形状和深度图都不变。</p>
+<figure class="lab" id="lab-hue">
+<figcaption><span>Fig 03 · 动手：在 YCbCr 里转色相</span><b>彩色点绕亮度轴转 · 灰色点钉在轴上 · 可拖动旋转视角</b></figcaption>
+<div class="lab-2v">
+  <div><div class="vt">YCbCr 空间（竖轴 = 亮度 Y）</div><div class="v3d" id="hue-3d"></div></div>
+  <div><div class="vt">结构参考：语义色块（上）与深度图（下）</div><canvas id="hue-cv" width="480" height="340" style="width:100%;border:1px solid var(--rule);display:block"></canvas></div>
+</div>
+<div class="ctl"><label>旋转角 θ <input type="range" id="hue-t" min="-180" max="180" step="1" value="120"></label><button id="hue-play" class="play">播放</button></div>
+<div class="readout" id="hue-ro"></div>
+<p class="legend">3D 图里每个球是语义图里的一种颜色，球的颜色就是它当前转出来的 RGB；圆环是它绕轴转一圈的轨迹，半径就是饱和度。轴上的四个灰球是深度图的四档灰度。读数行拿"车"那块玫红色逐步代入上面的公式。</p>
+</figure>
+<p>训练时 85% 的片段做这种旋转。灰度参考（深度、线稿、法线的灰度版）不受影响；彩色参考（语义图、3D 包围盒）每一步都换一套颜色。编码器想把训练损失降下去，就只能去抓那些不随颜色变的东西：边缘、轮廓、区域划分。有一个小细节：转完换回 RGB 时，超出 0–1 的分量会被截断，饱和度很高的颜色亮度会有一点变化。</p>
+<h3>结构编码器长什么样</h3>
+<p>它是一个 5.47M 参数的因果卷积网络，目标是把参考视频压到和 VAE 潜变量<strong>同一张网格</strong>上（48 通道、每格 16×16 像素 × 4 帧），这样骨干不用改就能读：</p>
+<ul>
+  <li><strong>无损重排</strong>：先做 4×4 的 pixel unshuffle<a class="jr" href="#g-12">12</a>，把每 4×4 个像素的 RGB 叠成一个 <code class="m">3\times16=48</code> 通道的像素，长宽各缩 4 倍，一个数都没丢。</li>
+  <li><strong>两级下采样</strong>：两个时空下采样块，每级把长、宽、时间各减半，通道宽度从 64 到 128 到 256。空间一共缩 <code class="m">4\times2\times2=16</code> 倍，时间缩 <code class="m">2\times2=4</code> 倍，正好落在潜变量网格上。</li>
+  <li><strong>因果 + 小缓存</strong>：时间方向的卷积只看当前和过去的帧；每块结束时留下每层需要的最后一两帧，下一块接着用。流式一块块喂，结果和一次喂完整段视频相同。</li>
+</ul>
+<p>能不能直接拿社区现成的小型自编码器替代？附录表 9 在同一个 24 步阶段 1 模型上比了三种结构编码器（解码都用 3D VAE）：</p>
+<div class="scroll"><table>
+<thead><tr><th>结构编码器</th><th>参数</th><th>编码一块 (ms)</th><th>WorldDraft 总分 ↑</th><th>颜色泄漏 ↓</th></tr></thead>
+<tbody>
+<tr><td>Wan 3D VAE 编码器</td><td>149.6M</td><td>404.9</td><td>62.24</td><td>39.78</td></tr>
+<tr><td>TAEW2.2 编码器（社区小型自编码器）</td><td>1.49M</td><td>8.9</td><td>61.93</td><td>36.27</td></tr>
+<tr class="win"><td>PixRenderer 编码器</td><td>5.47M</td><td>14.8</td><td>62.48</td><td>32.68</td></tr>
+</tbody></table></div>
+<p>TAEW2.2 最快，但它是为"能还原图像"训出来的，颜色照样编进去，泄漏只降到 36.27，总分还略掉。PixRenderer 的编码器比 3D VAE 快 <code class="m">404.9/14.8\approx27</code> 倍，泄漏最低，总分最高。</p>
+</section>
+
+<section id="alpha">
+<h2><span class="n">§ 04</span>输入端②：依从强度 α——给结构潜变量掺噪声</h2>
+<p class="lead">颜色去掉了，还有一个问题：结构潜变量 <code class="m">\mathbf z_S</code> 如果原样喂进去，像素级准确的深度图和几个粗盒子会以<strong>同样的严格程度</strong>约束画面。对粗盒子来说这太严了，角色会被画成盒子的形状。</p>
+<p>PixRenderer 让用户设一个依从强度 <code class="m">\alpha\in[\alpha_{\min},1]</code>，按它往结构潜变量里掺高斯噪声（论文式 1）：</p>
+<div class="formula">\tilde{\mathbf z}_S(\alpha)=\alpha\,\mathbf z_S+(1-\alpha)\,\boldsymbol\epsilon_S,\qquad t_S=1000\,(1-\alpha)</div>
+<div class="vars">
+  <div><code class="m">\mathbf z_S</code>结构编码器（§03）输出的干净结构潜变量。</div>
+  <div><code class="m">\boldsymbol\epsilon_S\sim\mathcal N(0,\mathbf I)</code>和它同形状的高斯噪声，下标 S 表示"专给结构用的那份"，和视频 token 的噪声不是同一份。</div>
+  <div><code class="m">\alpha</code>用户设的依从强度：1 = 严格照着结构，越小越松。下限 <code class="m">\alpha_{\min}=0.25</code>。</div>
+  <div><code class="m">\tilde{\mathbf z}_S(\alpha)</code>掺过噪声的结构潜变量，真正进序列的就是它。</div>
+  <div><code class="m">t_S</code>告诉骨干"这段结构 token 掺了多少噪声"的时刻，0–1000。它作为<strong>这些 token 自己的</strong>时刻输入，视频 token 有它们自己的时刻。</div>
+</div>
+<p>这个形式不是凭空造的。把 §2.2 的流匹配公式 <code class="m">\mathbf x_t=(1-t)\mathbf x_0+t\boldsymbol\epsilon</code> 里的 <code class="m">t</code> 换成 <code class="m">1-\alpha</code>，得到的正是 <code class="m">\alpha\,\mathbf x_0+(1-\alpha)\,\boldsymbol\epsilon</code>。也就是说，<strong>掺过噪声的结构潜变量，在骨干眼里就是一个处在时刻 <code class="m">t_S</code> 的普通加噪潜变量</strong>，骨干预训练时见过无数个，知道该怎么读：时刻越大，越不该相信其中的细节。所以设计上有三处呼应：</p>
+<ul>
+  <li><strong>为什么掺噪声而不是乘一个小系数？</strong>噪声先淹掉的是细节。轮廓的精确位置是小尺度信号，几步噪声就看不清了；"这里有一大块东西、它在往左移"是大尺度信号，噪声大得多才淹得掉。所以 α 降低时，粗盒子的方边会被"放松"，布局和动作还在。只乘系数的话，信号整体变弱，细节和布局一起变弱，分不开。</li>
+  <li><strong>为什么要把 <code class="m">t_S</code> 喂进去？</strong>同样一段 <code class="m">\tilde{\mathbf z}_S</code>，骨干分不清"这是清楚的参考"还是"这是掺了一半噪声的参考"。给它 <code class="m">t_S</code>，它才知道该信几分。Wan2.2-TI2V 本身就支持每个 token 有自己的时刻（它的首帧条件就是一个时刻为 0 的干净 token），这里只是把同样的机制用到结构 token 上。</li>
+  <li><strong>为什么要在蒸馏里一路带着 α？</strong>少步蒸馏通常会把引导强度之类的旋钮"烤"进学生里，蒸完就没法调了。PixRenderer 在四个训练阶段一直随机抽 α（§10），学生在每种掺噪程度下都练过，4 步学生里 α 仍然是推理时能拧的旋钮。</li>
+</ul>
+<p>代两个数：</p>
+<div class="calc">
+  <div class="step"><b>α = 0.6</b>权重是 0.6 和 0.4；结构潜变量里某个分量 <code class="m">z_S=2</code>，抽到的噪声 <code class="m">\epsilon_S=-1</code>，则 <code class="m">\tilde z_S=0.6\times2+0.4\times(-1)=0.8</code>，时刻 <code class="m">t_S=1000\times0.4=400</code>。</div>
+  <div class="step"><b>α = 0.25（下限）</b>信号权重 0.25、噪声权重 0.75，噪声是信号的 3 倍，<code class="m">t_S=750</code>。同样代入：<code class="m">0.25\times2+0.75\times(-1)=-0.25</code>，原来的 2 已经看不出来了，只有很多个格子合起来的大尺度规律还在。</div>
+  <div class="step"><b>α = 1</b><code class="m">\tilde z_S=z_S=2</code>，<code class="m">t_S=0</code>：干净结构，严格对齐。</div>
+</div>
+<figure class="lab" id="lab-alpha">
+<figcaption><span>Fig 04 · 动手：α 掺噪声，细节先没，布局还在</span><b>玩具结构潜变量 64×36（一个盒子 + 一个火柴人）· 噪声种子固定</b></figcaption>
+<canvas id="alpha-cv" width="960" height="250" style="width:100%;display:block"></canvas>
+<div class="ctl"><label>依从强度 α <input type="range" id="alpha-a" min="0.25" max="1" step="0.05" value="0.6"></label>
+<span class="seg" id="alpha-v"><i>右图看</i><button data-v="raw">掺噪结果</button><button data-v="blur">模糊后（大尺度）</button></span></div>
+<div class="readout" id="alpha-ro"></div>
+<p class="legend">左：干净结构潜变量 <code class="m">\mathbf z_S</code>（玩具，用亮度表示数值）；中：固定的一份噪声 <code class="m">\boldsymbol\epsilon_S</code>；右：<code class="m">\tilde{\mathbf z}_S=\alpha\mathbf z_S+(1-\alpha)\boldsymbol\epsilon_S</code>。切到"模糊后"，右图先做 7×7 平均再显示，相当于只看大尺度：α 降到 0.3 时细节已经淹没，模糊后盒子和人的位置仍然清楚。读数里的"边缘相关"和"布局相关"是右图与左图在细节和大尺度上的相关系数，玩具数值。</p>
+</figure>
+<p>数据端还配了一招：α 抽得低时，对精细的几何图（深度、法线）做随机<strong>粗化</strong>，要么把形状往旁边涨大，要么变成方块马赛克（开源代码里两种各占约一半）。模型于是学到"松的结构只给布局和动作，不给轮廓"。论文在 WorldDraft 上拿同一个 4 步模型扫了 α（图 6）：世界保持分从 <code class="m">\alpha=0.35</code> 的 59.05 涨到 <code class="m">\alpha=1</code> 的 60.22，总分变化不到 0.2（60.25 → 60.38）。也就是说结构可以拧松拧紧，画质几乎不掉。论文只标了两端的数，中间几档没给。同一张图里，精细参考的颜色泄漏在每一档 α 下都低于 3D-VAE 对照版（44.5）：颜色在编码器里就被去掉了，之后才掺噪，所以拧 α 不会把颜色放回来。</p>
+</section>
+
+<section id="seq">
+<h2><span class="n">§ 05</span>输入端③：帧对齐的位置、分清角色、结构 token 每块只算一遍</h2>
+<p class="lead">结构 token 有了，接下来是把 <code class="m">[R,\tilde{\mathbf z}_S(\alpha),X_t]</code> 拼成一条序列以后，让骨干知道谁对应谁、谁该看谁，再把重复的计算省掉。</p>
+<h3>5.1 帧对齐的位置编码：同一帧的结构 token 和视频 token 坐标相同</h3>
+<p>Transformer 靠位置编码知道 token 在哪。这里用的是 RoPE<a class="jr" href="#g-14">14</a>（旋转位置编码）的一个变体 EchoRoPE：每个 token 有一个（帧，行，列）三维坐标，注意力分数只取决于两个 token 坐标之差。PixRenderer 的排法是：</p>
+<ul>
+  <li>外观 token <code class="m">R</code> 放在第 0 帧；</li>
+  <li>第 k 个潜变量帧的结构 token 和第 k 个潜变量帧的视频 token <strong>用完全相同的坐标</strong>。</li>
+</ul>
+<p>坐标相同，坐标差就是 0。对一个视频 token 来说，"正好在我这个位置、这一时刻的那个结构 token"在位置上离它最近，最容易被注意到。结构和画面于是逐格对齐，不需要另外学一个对齐模块。（开源代码里第一个视频帧排在时间位置 16，和参考图隔开一段。）</p>
+<h3>5.2 角色嵌入：参考图是"第一帧"还是"风格图"</h3>
+<p>同一张外观图有两种用法：当作视频<strong>真正的第一帧</strong>往下续写，或者只当<strong>风格参考</strong>（"长成这个样子"），视频的每一帧都照结构自由生成。两者靠一个学出来的<strong>角色嵌入</strong>区分：给这一段 token 都加上同一个向量，告诉骨干"我是哪种 token"。续写模式下第一帧固定为参考图；风格模式下参考图不占任何一帧。开源代码里一共 6 种角色：第一帧、风格图、结构、视频、无参考、无结构。</p>
+<h3>5.3 一遍式 KV 缓存：结构 token 不看视频 token，就不用每步重算</h3>
+<p>以前的上下文式渲染器让结构 token 和视频 token 互相全看。视频 token 每个去噪步都在变，结构 token 看着它们，自己的 key/value 也跟着变，于是每一步都得把结构 token 重新过一遍骨干。</p>
+<p>PixRenderer 改了注意力遮罩（附录 A）：<code class="m">R</code> 只看自己；每块的结构 token 只看 <code class="m">R</code> 和本块的结构 token；视频 token 看 <code class="m">R</code>、本块对齐的结构 token、缓存里 3+9 个潜变量帧的干净历史，以及本块的视频 token。结构 token 从不看视频 token，所以去噪过程中它们的 key/value 一个数都不变：</p>
+<figure id="fig-mask">
+<figcaption><span>Fig 05 · 一块里的注意力遮罩：行 = 谁在看，列 = 被看的</span><b>青格 = 能看 · 灰格 = 被遮住 · 视频 token 只看自己这一块的结构</b></figcaption>
+<svg viewBox="0 0 960 360" role="img" aria-label="外观、结构、缓存、视频四段 token 之间的注意力遮罩">
+  <text x="210" y="40" class="t3">R</text><text x="290" y="40" class="t3">结构（本块）</text><text x="400" y="40" class="t3">缓存 3+9 帧</text><text x="510" y="40" class="t3">视频（本块）</text>
+  <text x="150" y="88" class="t4r">R 外观</text>
+  <text x="150" y="158" class="t4r">结构（本块）</text>
+  <text x="150" y="228" class="t4r">缓存里的历史</text>
+  <text x="150" y="298" class="t4r">视频（本块）</text>
+  <rect x="170" y="55" width="80" height="60" class="acc"/><rect x="250" y="55" width="80" height="60" class="old"/><rect x="330" y="55" width="140" height="60" class="old"/><rect x="470" y="55" width="80" height="60" class="old"/>
+  <rect x="170" y="125" width="80" height="60" class="acc"/><rect x="250" y="125" width="80" height="60" class="acc"/><rect x="330" y="125" width="140" height="60" class="old"/><rect x="470" y="125" width="80" height="60" class="old"/>
+  <rect x="170" y="195" width="80" height="60" class="old"/><rect x="250" y="195" width="80" height="60" class="old"/><rect x="330" y="195" width="140" height="60" class="old"/><rect x="470" y="195" width="80" height="60" class="old"/>
+  <text x="360" y="230" class="t4">早先的块算好后存起来，不再计算</text>
+  <rect x="170" y="265" width="80" height="60" class="acc"/><rect x="250" y="265" width="80" height="60" class="acc"/><rect x="330" y="265" width="140" height="60" class="acc"/><rect x="470" y="265" width="80" height="60" class="acc"/>
+  <rect x="600" y="55" width="340" height="130" class="sink"/>
+  <text x="770" y="85" class="t3">R 和结构 token 从不看视频 token</text>
+  <text x="770" y="110" class="t3">→ 它们的 K/V 在 4 个去噪步里不变</text>
+  <text x="770" y="135" class="t3">→ 每块只过一遍骨干，存起来</text>
+  <text x="770" y="160" class="t3">4 步都复用这份 K/V</text>
+  <rect x="600" y="265" width="340" height="60" class="bx"/>
+  <text x="770" y="290" class="t3">视频 token 每步都要重算</text>
+  <text x="770" y="312" class="t4">它们看全部四段，每步噪声不同</text>
+</svg>
+</figure>
+<p>省多少？按 token 数粗算（每过一遍骨干的计算量大致和 token 数成正比，注意力那部分还会更多）：一块里外观 880 个 token、结构 2,640 个、视频 2,640 个。</p>
+<div class="calc">
+  <div class="step"><b>每步都重算</b>4 步 × <code class="m">(880+2640+2640)</code> = 24,640 个 token 次。</div>
+  <div class="step"><b>一遍式</b>外观和结构各算一次：<code class="m">880+2640=3520</code>；视频 4 步：<code class="m">4\times2640=10560</code>；合计 14,080 个 token 次，省掉约 43%。</div>
+</div>
+<p>这个 43% 是本页的换算，论文没有单独报"一遍式缓存"的消融，只把它算进了总时延。</p>
+</section>
+
+<section id="hidden">
+<h2><span class="n">§ 06</span>输出端①：别解潜变量，直接读骨干最后一层的隐状态</h2>
+<p class="lead">输出端的问题是速度：蒸馏到 4 步以后，3D VAE 解码一块要 1,932 ms，比 4 步去噪（1,406 ms）还长，峰值显存也主要是它占的。</p>
+<p>可选的路有三条：</p>
+<ul>
+  <li><strong>换更小的潜变量解码器</strong>（TAEW2.2、LightVAE 一类）。快，但它们读的还是那 48 通道的压缩潜变量，细节本来就被压掉了，解码器再小也只能"猜回来"。</li>
+  <li><strong>直接在像素空间生成</strong>，完全不要自编码器。要从头重训骨干，代价太大。</li>
+  <li><strong>直接读骨干的隐状态</strong>。这是 PixRenderer 选的路。</li>
+</ul>
+<p>骨干最后一个 Transformer 块输出的是每个 token 一个 3072 维的向量，叫<strong>隐状态</strong>。它要再经过一个"输出投影"（一层归一化加一个线性层），才变成速度预测。论文记作 <code class="m">s_{\mathrm{last}}</code>：<strong>最后一个去噪步、最后一个块、输出投影之前</strong>的那份隐状态。</p>
+<figure id="fig-width">
+<figcaption><span>Fig 06 · 一个 token 在各处有多少个数</span><b>3072 来自开源代码的骨干宽度 · 其余按 §2.1 的网格换算</b></figcaption>
+<svg viewBox="0 0 960 250" role="img" aria-label="隐状态、潜变量、像素三处每 token 的数值个数">
+  <text x="20" y="52" class="t4l">最后一层隐状态</text>
+  <rect x="200" y="32" width="180" height="32" class="acc"/><text x="395" y="54" class="t3l">3,072 个数</text>
+  <text x="20" y="112" class="t4l">输出投影后的潜变量</text>
+  <rect x="200" y="92" width="11" height="32" class="warn"/><text x="225" y="114" class="t3l">2×2 格 × 48 通道 = 192 个数（压了 16 倍）</text>
+  <text x="20" y="172" class="t4l">要还原的像素</text>
+  <rect x="200" y="152" width="720" height="32" class="bx"/><text x="560" y="174" class="t3">32×32 像素 × 3 色 × 4 帧 = 12,288 个数</text>
+  <text x="480" y="228" class="t3">3D VAE 要从 192 个数放大 64 倍；隐状态解码器从 3,072 个数只需放大 4 倍</text>
+</svg>
+</figure>
+<p>输出投影把 3072 维压成 192 个数，是一次 16 倍的压缩；3D VAE 解码器再从这 192 个数还原出 12,288 个像素值，得放大 64 倍，细节全靠它自己补。隐状态在投影之前，信息还没被压掉，解码器只需要做"放大 4 倍 + 对齐时间"，所以能小得多。</p>
+<p>另外两个关键选择：</p>
+<ul>
+  <li><strong>骨干整个冻住。</strong>同类方法 DWD、pi-H3 要解冻最后几个块、再加正则项防止骨干跑偏。PixRenderer 一个参数都不动骨干，蒸馏好的 4 步轨迹原样保留，画质由骨干保证。</li>
+  <li><strong>只在最后一步读。</strong>隐状态本来就要算，读它不增加任何骨干计算；前 3 步完全不碰解码器。</li>
+</ul>
+</section>
+
+<section id="conv">
+<h2><span class="n">§ 07</span>输出端②：先用 2D 卷积跨 token 混合，再上采样</h2>
+<p class="lead">读隐状态的前作 FastFrames 让每个 token 各自解码成一块 32×32 像素。问题是相邻 token 在变成像素之前互不通气，每块各算各的，块和块的交界对不上，画面上一格一格的缝。</p>
+<p>PixRenderer 的解码器反过来：先把 token 摆回空间网格，用 2D 卷积跨 token 混合，再放大。按开源代码，一帧的流程是：</p>
+<div class="calc">
+  <div class="step"><b>线性层摊开</b>每个 token 的 3072 维隐状态先过层归一化，再用一个线性层变成 <code class="m">4\times8\times8\times32=8192</code> 个数：4 帧，每帧一块 8×8、32 通道的小特征图。</div>
+  <div class="step"><b>拼回网格</b>880 个 token 按 22 行 × 40 列拼起来，每帧得到一张 <code class="m">176\times320</code>（= 22×8 行 × 40×8 列）的特征图，是输出分辨率的 1/4。</div>
+  <div class="step"><b>2D 残差卷积</b>3×3 卷积升到 96 通道，再过三个残差卷积块。卷积核跨过 token 边界，相邻 token 的特征在这里混合，块缝在这一步被抹掉。</div>
+  <div class="step"><b>时间融合</b>和上一帧的特征对齐、按门控融合（§08）。</div>
+  <div class="step"><b>两级 2× 上采样</b>双线性放大到 <code class="m">352\times640</code>，过一组卷积降到 64 通道；再放大到 <code class="m">704\times1280</code>，降到 32 通道；最后一个卷积出 RGB。</div>
+</div>
+<p>按这个结构数参数：线性层 <code class="m">3072\times8192+8192=25{,}174{,}016</code>，其余所有卷积加起来约 1.57M，总计 26,744,246，和论文的 26.7M 对上 ✓。<strong>94% 的参数都在第一步那个线性层</strong>：它负责把 3072 维的信息摊到 8×8 的空间格子上，后面的卷积都很便宜。3D VAE 解码器是 555M，是它的 21 倍。</p>
+<p>下面这张图用一张玩具画面演示块缝从哪来：每个 token 解码时都带一点自己的小误差（亮度偏一点）。逐 token 解码时，误差在块里是一个常数，到边界突然跳变；先卷积混合时，误差在相邻 token 之间平滑过渡，误差大小一样，但没有缝。</p>
+<figure class="lab" id="lab-seam">
+<figcaption><span>Fig 07 · 动手：误差一样大，为什么一种有缝一种没缝</span><b>玩具画面 8×4 个 token，每个 32×32 像素 · 每个 token 的误差随机但固定</b></figcaption>
+<canvas id="seam-cv" width="960" height="260" style="width:100%;display:block"></canvas>
+<div class="ctl"><span class="seg" id="seam-m"><i>解码方式</i><button data-v="tok">逐 token 各解各的</button><button data-v="conv">先 2D 卷积混合</button></span>
+<label>每个 token 的误差 <input type="range" id="seam-a" min="0" max="40" step="1" value="18"></label></div>
+<div class="readout" id="seam-ro"></div>
+<p class="legend">左：真实画面；中：解码结果；右：误差图（放大显示，灰 = 0，亮 = 偏亮，暗 = 偏暗）。"块缝"按 Seam32 的思路算：32 像素边界上相邻两列的平均跳变，减去块内部相邻两列的平均跳变，单位是 0–255 灰度。玩具数值，不是论文的数。</p>
+</figure>
+<p>真实数据上（表 5，52 条不在训练集里的 4 步因果轨迹），Seam32 越接近 0 越好：</p>
+<div class="scroll"><table>
+<thead><tr><th>解码器</th><th>参数</th><th>解码 (ms)</th><th>PSNR ↑</th><th>LPIPS ↓</th><th>闪烁 E<sub>warp</sub> ↓</th><th>Seam32（→0）</th></tr></thead>
+<tbody>
+<tr class="win"><td>PixRenderer</td><td>26.7M</td><td>75.1</td><td>27.82</td><td>0.1545</td><td>8.28</td><td>−0.40</td></tr>
+<tr><td>FastFrames 式（每 token 各解一块，骨干冻结）</td><td>80.4M</td><td>48.4</td><td>27.43</td><td>0.2366</td><td>8.23</td><td>+45.68</td></tr>
+<tr><td>DWD 式（解冻最后 8 块 + 逐帧修整器）</td><td>52.7M</td><td>84.8</td><td>26.82</td><td>0.2569</td><td>10.11</td><td>+11.34</td></tr>
+</tbody></table></div>
+<p>FastFrames 式的头参数是 PixRenderer 的 3 倍，缝却是 +45.68。它的闪烁分（8.23）略低，是因为这个指标只看相邻帧的变化，块缝在相邻帧里位置不变，指标看不见它。</p>
+</section>
+
+<section id="fuse">
+<h2><span class="n">§ 08</span>输出端③：时间融合——借上一帧的特征，压住潜变量交界处的闪烁</h2>
+<p class="lead">2D 卷积一帧一帧地解码，帧和帧之间不通气，就会闪。闪得最厉害的地方是<strong>潜变量帧的交界</strong>：同一个潜变量帧里的 4 帧来自同一批 token，彼此一致；跨到下一个潜变量帧，换了一批 token，误差整体跳一下。</p>
+<p>3D VAE 靠时间方向的 3D 卷积解决这个问题，但 3D 卷积慢。PixRenderer 在 2D 卷积和上采样之间插了一个轻量的<strong>时间融合</strong>模块。论文只用文字描述了它，下面的式子按开源代码写出：</p>
+<div class="formula">\mathbf f_k=\mathbf c_k+g_k\odot A\big(\mathcal W(\mathbf c_{k-1},\,\mathbf u_k)-\mathbf c_k\big),\qquad (\mathbf u_k,\,g_k)=M(\mathbf c_k,\,\mathbf c_{k-1})</div>
+<div class="vars">
+  <div><code class="m">k</code>视频帧的序号（不是潜变量帧）。</div>
+  <div><code class="m">\mathbf c_k</code>第 k 帧经过 2D 卷积以后的特征图，96 通道、176×320。</div>
+  <div><code class="m">\mathbf c_{k-1}</code>上一帧的特征图，缓存着。跨潜变量帧也接着传，这就是"跨潜变量缓存"。</div>
+  <div><code class="m">M</code>一个三层小卷积网络，读当前帧和上一帧的特征，输出 3 个通道：两个是运动，一个是门。</div>
+  <div><code class="m">\mathbf u_k</code>估出来的运动场（光流<a class="jr" href="#g-16">16</a>）：每个位置上一帧的内容挪到了哪。代码里限制在 ±24 个特征像素内，即输出画面上 ±96 像素。</div>
+  <div><code class="m">\mathcal W(\mathbf c_{k-1},\mathbf u_k)</code>把上一帧的特征按运动场"推"到当前帧的位置上（warp），双线性取样。</div>
+  <div><code class="m">A</code>一个 3×3 卷积，把"对齐后的上一帧减当前帧"的差变换一下再用。</div>
+  <div><code class="m">g_k\in(0,1)</code>门：每个位置一个数，sigmoid 输出。决定这个位置要借多少上一帧。视频的第一帧没有上一帧，门强制为 0。</div>
+  <div><code class="m">\odot</code>逐元素相乘：每个位置用自己的门。</div>
+  <div><code class="m">\mathbf f_k</code>融合后的特征，再过三个残差块，送去上采样。</div>
+</div>
+<p>为什么写成"当前帧 + 门 × 差"？把 <code class="m">A</code> 先当成恒等，式子就是 <code class="m">\mathbf f_k=(1-g_k)\,\mathbf c_k+g_k\,\mathcal W(\mathbf c_{k-1},\mathbf u_k)</code>：当前帧和对齐后的上一帧按门加权平均。门是 0 就只用当前帧，门是 1 就整个照搬上一帧。门由网络逐位置决定：静止、误差跳变的地方多借一点，压闪烁；新出现、被遮挡的地方少借，免得拖影。代一个数：某位置 <code class="m">c_k=0.6</code>，对齐后的上一帧 <code class="m">0.4</code>，门 <code class="m">g=0.5</code>：<code class="m">0.6+0.5\times(0.4-0.6)=0.5</code>，正好取两者中间；门是 0 时还是 0.6。</p>
+<p>为什么要估运动？物体在动时，上一帧同一个像素位置已经是别的东西了，直接拿来平均会出重影。先按运动场把上一帧"挪"过来，再平均，借到的才是同一个物体。</p>
+<figure class="lab" id="lab-fuse">
+<figcaption><span>Fig 08 · 动手：时空图里看闪烁</span><b>玩具：一行 96 像素、24 帧 = 6 个潜变量帧 · 每个潜变量帧带一份固定误差 · 门取常数 0.5</b></figcaption>
+<canvas id="fuse-cv" width="960" height="330" style="width:100%;display:block"></canvas>
+<div class="ctl"><span class="seg" id="fuse-m"><i>解码器</i><button data-v="full">完整</button><button data-v="nofuse">去掉时间融合</button><button data-v="noflow">去掉运动估计</button><button data-v="nocache">交界处清空缓存</button></span></div>
+<div class="readout" id="fuse-ro"></div>
+<p class="legend">左：时空图，横轴是一行像素，纵轴是帧（往下是时间），一个亮点从左往右移动；虚线是潜变量帧交界。右：每帧的闪烁，即"这帧减上一帧（按真实运动对齐后）"和真实变化之差的均方，<b class="c-rust">红柱</b>是潜变量交界处的帧。"完整"模式下门取 0.5，一次跳变被摊成交界帧和它后一帧两次小跳，所以紧跟红柱的那根也偏高；真实模型的门是逐位置学出来的，比这个常数聪明。读数给玩具的平均闪烁和论文表 5 对应那一行的真实 E<sub>warp</sub>。</p>
+</figure>
+<p>论文表 5 下半部分就是这四种情况（推理时关掉对应部件）：</p>
+<div class="scroll"><table>
+<thead><tr><th>时间融合</th><th>PSNR ↑</th><th>LPIPS ↓</th><th>闪烁 E<sub>warp</sub> ↓</th></tr></thead>
+<tbody>
+<tr class="win"><td>完整</td><td>27.82</td><td>0.1545</td><td>8.28</td></tr>
+<tr><td>去掉时间融合</td><td>27.08</td><td>0.1689</td><td>17.02</td></tr>
+<tr><td>去掉运动估计（缓存还在，但不对齐）</td><td>27.69</td><td>0.1572</td><td>8.78</td></tr>
+<tr><td>潜变量交界处清空缓存</td><td>27.35</td><td>0.1634</td><td>11.92</td></tr>
+</tbody></table></div>
+<p>去掉融合，闪烁翻一倍（8.28 → 17.02）。只在交界处断开缓存就回升到 11.92，说明闪烁确实集中在潜变量交界；运动估计贡献较小（8.78），因为大部分画面动得不多，不对齐也能借到差不多的东西。作者的结论是：视频平滑主要靠"跨潜变量帧把特征带过去"。</p>
+</section>
+
+<section id="dectrain">
+<h2><span class="n">§ 09</span>输出端④：解码器对着 3D VAE 的输出学，而不是对着原视频</h2>
+<p class="lead">解码器怎么训？最直接的想法是拿原始训练视频当答案。论文说这样会糊。</p>
+<p>原因是隐状态来自 4 步模型<strong>自己生成</strong>的视频，它在细纹理上和原始片段有出入：砖缝可能偏一两个像素，树叶的排列不一样。解码器从隐状态里读到的是"砖缝在第 11 列"，答案却说"在第 10 列"。同样的情况在成千上万个样本里方向随机，解码器学到的最优解就是两边都沾一点，边缘变软。举个极端的数：同一种输入，一半样本答案是 0、一半是 1，用平方误差训，最优输出是 0.5，一片灰。</p>
+<p>所以沿用 FastFrames 的做法：3D VAE 留在线下，用它把<strong>同一条轨迹</strong>的预测潜变量 <code class="m">\hat{\mathbf z}_0</code> 解码出来当答案（论文式 2）。隐状态和这个答案出自同一次生成，细节一一对应：</p>
+<div class="formula">\mathcal L_{\mathrm{dec}}=\mathbb E\Big[\big\|R_\phi(s_{\mathrm{last}})-D(\hat{\mathbf z}_0)\big\|_1+\lambda_{\mathrm p}\,\mathcal L_{\mathrm{LPIPS}}\big(R_\phi(s_{\mathrm{last}}),\,D(\hat{\mathbf z}_0)\big)\Big]</div>
+<div class="vars">
+  <div><code class="m">R_\phi</code>要训的解码器，参数 <code class="m">\phi</code>。论文用 R 表示 readout（读出），和 §2.4 的外观 token <code class="m">R</code> 不是一回事，本页在别处把它叫"解码器"。</div>
+  <div><code class="m">s_{\mathrm{last}}</code>冻结骨干最后一步的隐状态（§06）。</div>
+  <div><code class="m">\hat{\mathbf z}_0</code>同一步骨干预测出的干净潜变量，帽子表示"预测值"。</div>
+  <div><code class="m">D(\cdot)</code>Wan 的 3D VAE 解码器，只在线下生成训练答案用。</div>
+  <div><code class="m">\|\cdot\|_1</code>L1 范数：逐像素差的绝对值之和。比平方误差对少数大误差更宽容，不容易糊。</div>
+  <div><code class="m">\mathcal L_{\mathrm{LPIPS}}</code>感知距离<a class="jr" href="#g-15">15</a>：用一个预训练视觉网络（这里是 VGG）比两张图的特征，管"看起来像不像"，对纹理敏感。</div>
+  <div><code class="m">\lambda_{\mathrm p}</code>LPIPS 的权重，附录给的是 0.045。</div>
+</div>
+<p>训练数据：把冻结的 4 步模型跑在 FlashVSR+<a class="jr" href="#g-26">26</a> 的开源视频片段上，记下每一块最后一步的 <code class="m">s_{\mathrm{last}}</code> 和 <code class="m">\hat{\mathbf z}_0</code>，再离线用 3D VAE 解出答案。训练时一次喂几帧的短窗口，时间融合模块就能学会对齐它自己缓存的特征。骨干全程冻结，所以骨干的画质不受解码器训练影响。</p>
+<p>这也意味着<strong>解码器的上限就是 3D VAE</strong>：它学的是模仿 VAE 的输出。表 6 里 3D VAE 的 LPIPS 仍是最低的 0.1390，PixRenderer 0.1545。</p>
+</section>
+
+<section id="train">
+<h2><span class="n">§ 10</span>训练：四个阶段，α 一路带到 4 步学生</h2>
+<p class="lead">骨干从 Wan2.2-TI2V-5B 出发，在流匹配框架下分四个阶段训练。贯穿始终的一件事是：每个阶段都随机抽 α，让最终的 4 步学生在各种掺噪程度下都练过（§04）。</p>
+<div class="calc">
+  <div class="step"><b>阶段 1 · 双向渲染器</b>在多粒度的"结构–视频"配对数据上训一个普通的（非因果、整段一起去噪）渲染器。同时加一个辅助损失，让第 12 个块的中间特征去对齐冻结的 DINOv3<a class="jr" href="#g-19">19</a> 视觉特征，让模型早早学到语义结构。α 在稠密参考上抽 0.25–1，稀疏参考上抽 0.35–1。</div>
+  <div class="step"><b>阶段 2 · 改成分块因果</b>把全注意力换成按块因果的流式注意力（每块只看自己和前面的块），继续带着特征对齐。这一阶段结束后，对齐用的小头扔掉，推理时零成本。</div>
+  <div class="step"><b>阶段 3 · 压到 4 步</b>用秩 256 的 LoRA<a class="jr" href="#g-20">20</a> 训一个 4 步的因果生成器，训练目标是预测"多步的平均速度"<a class="jr" href="#g-17">17</a>，一步就能跨过一大段时间。</div>
+  <div class="step"><b>阶段 4 · 分布匹配锐化</b>冻住结构编码器，用 DMD<a class="jr" href="#g-18">18</a>（分布匹配蒸馏）提画质：学生在<strong>自己的因果推演</strong>上训练，一个在线更新的评判网络跟踪学生的输出分布，一个从阶段 2 改来的冻结因果老师给"真实"方向；评判网络和学生的更新次数比是 5:1。</div>
+</div>
+<h3>10.1 平均速度：为什么能一步跨一大段</h3>
+<p>§2.2 的速度 <code class="m">v</code> 是某一时刻的<strong>瞬时</strong>速度，生成时要沿着它走很多小步，因为真实的生成路径是弯的，速度一路在变。平均速度是"从时刻 <code class="m">t</code> 到时刻 <code class="m">r</code> 这一整段的位移除以时长"：</p>
+<div class="formula">u(\mathbf x_t,t,r)=\frac{\mathbf x_t-\mathbf x_r}{t-r},\qquad \mathbf x_r=\mathbf x_t-(t-r)\,u(\mathbf x_t,t,r)</div>
+<div class="vars">
+  <div><code class="m">t</code>出发时刻（噪声多）。</div>
+  <div><code class="m">r</code>要跳到的时刻（噪声少），<code class="m">r\lt t</code>。</div>
+  <div><code class="m">\mathbf x_t,\mathbf x_r</code>同一条生成路径在两个时刻的位置。</div>
+  <div><code class="m">u</code>这一段的平均速度，网络要学的就是它。学会了，第二个式子一步就从 <code class="m">t</code> 跳到 <code class="m">r</code>。</div>
+</div>
+<p>代数：路径从 <code class="m">x_1=-1</code>（纯噪声）走到 <code class="m">x_{0.5}=0.2</code>，中间瞬时速度怎么变都不管，平均速度 <code class="m">u=(-1-0.2)/(1-0.5)=-2.4</code>；一步跳：<code class="m">-1-0.5\times(-2.4)=0.2</code> ✓。4 个这样的跳就从噪声走到画面。开源代码里 4 步的时刻是 1 → 0.913 → 0.733 → 0.143 → 0（先均匀取点再按偏移 5 映射，最后一段特意取得很短）。更细的机制见概念页 <a href="../concepts/teacher-forced-anyflow.html">AnyFlow</a>。</p>
+<h3>10.2 老师怎么给引导：老师永远读干净结构，只把结构那一项乘 α</h3>
+<p>阶段 4 里，学生和评判网络读的都是掺过噪声的 <code class="m">\tilde{\mathbf z}_S(\alpha)</code>，和推理时一样。如果老师也读掺噪的结构，α 低的时候老师自己的引导就变弱、变糊，学生跟着学糊。所以老师永远读<strong>干净</strong>的结构 <code class="m">S</code>，用 classifier-free guidance<a class="jr" href="#g-13">13</a>（无分类器引导，简称 CFG）组合出引导方向，只把结构那一项乘上 α（论文式 3）：</p>
+<div class="formula">\hat v_{\mathrm{tea}}=v_{\neg c,S}+\underbrace{w_c\,(v_{c,S}-v_{\neg c,S})}_{\text{文字 CFG}}+\underbrace{\alpha\,w_s\,(v_{c,S}-v_c)}_{\text{结构 CFG}}</div>
+<div class="vars">
+  <div><code class="m">\hat v_{\mathrm{tea}}</code>老师最终给出的速度，DMD 里拿它当"真实"方向。</div>
+  <div><code class="m">v_{c,S}</code>老师同时看到文字 <code class="m">c</code> 和干净结构 <code class="m">S</code> 时预测的速度。</div>
+  <div><code class="m">v_{\neg c,S}</code>只看结构、文字被去掉时的速度。<code class="m">\neg</code> 读作"没有"。</div>
+  <div><code class="m">v_c</code>只看文字、结构被去掉时的速度。</div>
+  <div><code class="m">w_c</code>文字引导权重，附录取 3.0。</div>
+  <div><code class="m">w_s</code>结构引导权重，附录取 0.5；设成 0 就关掉结构引导。</div>
+  <div><code class="m">\alpha</code>依从强度：只乘在结构那一项上。</div>
+</div>
+<p>每一项都是"有这个条件"减"没有这个条件"的速度差，也就是"这个条件把画面往哪推"。CFG 的做法是把这个推力放大：<code class="m">w_c=1</code> 时前两项加起来正好是 <code class="m">v_{c,S}</code>，即不放大；<code class="m">w_c=3</code> 就是把文字的推力放大到 3 倍。结构那一项同理，乘上 α 以后，α 越小结构推力越弱，但老师读的结构始终是清楚的，推的<strong>方向</strong>不糊，只是<strong>力度</strong>变小。</p>
+<p>代一组标量（同一个潜变量分量上的速度）：<code class="m">v_{\neg c,S}=1.0</code>、<code class="m">v_{c,S}=2.0</code>、<code class="m">v_c=1.5</code>、<code class="m">w_c=3</code>、<code class="m">w_s=0.5</code>。文字项 <code class="m">3\times(2.0-1.0)=3.0</code>；结构项 <code class="m">\alpha\times0.5\times(2.0-1.5)=0.25\alpha</code>。<code class="m">\alpha=1</code> 时 <code class="m">\hat v=1.0+3.0+0.25=4.25</code>；<code class="m">\alpha=0.5</code> 时 <code class="m">4.125</code>。下面换成二维向量，可以拖着看三项怎么首尾相接。</p>
+<figure class="lab" id="lab-cfg">
+<figcaption><span>Fig 09 · 动手：老师的三项速度首尾相接</span><b>玩具二维速度 · w<sub>c</sub>=3 固定 · 拖 α 和 w<sub>s</sub></b></figcaption>
+<svg id="cfg-svg" viewBox="0 0 960 380" role="img" aria-label="老师引导速度的三项向量相加"></svg>
+<div class="ctl"><label>依从强度 α <input type="range" id="cfg-a" min="0.25" max="1" step="0.05" value="1"></label>
+<span class="seg" id="cfg-w"><i>结构引导 w<sub>s</sub></i><button data-v="0">0</button><button data-v="0.5">0.5（默认）</button><button data-v="2">2</button><button data-v="4">4</button></span></div>
+<div class="readout" id="cfg-ro"></div>
+<p class="legend">灰点是起点 <code class="m">v_{\neg c,S}</code>；<b class="c-gold">金箭头</b>是文字项，<b class="c-acc">青箭头</b>是结构项，<b class="c-rust">红箭头</b>是合成的 <code class="m">\hat v_{\mathrm{tea}}</code>。三个灰色小圈是三个原始预测 <code class="m">v_{\neg c,S},v_{c,S},v_c</code> 的位置。金箭头就是"只看结构 → 文字+结构"这段差放大 3 倍，所以它正好穿过"文字+结构"那个圈。</p>
+</figure>
+<p>为什么默认 <code class="m">w_s=0.5</code> 这么小？附录表 10 在体型冲突测试上扫了这个权重（阶段 1 的 24 步模型，<code class="m">\alpha=1</code>，<code class="m">w_c=3.5</code>）：</p>
+<div class="scroll"><table>
+<thead><tr><th>结构引导设置</th><th>身份相似度 ↑</th><th>单人检出率 ↑</th><th>动作幅度比</th><th>头身比误差 ↓</th><th>肢体相关 ↑</th></tr></thead>
+<tbody>
+<tr class="win"><td>单独一项，弱（w<sub>s</sub>=0.5，默认）</td><td>0.8953</td><td>0.9606</td><td>0.8187</td><td>0.0702</td><td>0.7274</td></tr>
+<tr><td>不加结构引导（w<sub>s</sub>=0）</td><td>0.8907</td><td>0.9712</td><td>0.8044</td><td>0.0723</td><td>0.7162</td></tr>
+<tr><td>单独一项，中（w<sub>s</sub>=2）</td><td>0.8891</td><td>0.9419</td><td>0.8450</td><td>0.0671</td><td>0.7381</td></tr>
+<tr><td>单独一项，强（w<sub>s</sub>=4）</td><td>0.8702</td><td>0.9251</td><td>0.8738</td><td>0.0680</td><td>0.7304</td></tr>
+<tr><td>和文字引导合成一项</td><td>0.8786</td><td>0.9333</td><td>0.8721</td><td>0.0694</td><td>0.7332</td></tr>
+</tbody></table></div>
+<p>结构引导越强，动作越贴近那个粗代理（动作幅度比升高），但身份相似度和单人检出率都掉，角色被拉向代理的形状。完全不加，头身比误差又略升。0.5 是身份相似度最高的折中点。</p>
+<p>阶段 4 还有一招：偶尔给学生的外观图不是视频的第一帧，而是同一段里<strong>另一帧</strong>，逼它只借外观、不抄姿势。附录给的比例是 70% 的推演用真实第一帧，30% 用外部外观图。</p>
+</section>
+
+<section id="data">
+<h2><span class="n">§ 11</span>数据：多粒度参考，不告诉模型参考是哪一类</h2>
+<ul>
+  <li><strong>来源</strong>：沿用 SolarRenderer 的多粒度 720p 视频语料，每段视频配有不同精细程度的结构参考。阶段 1、2 按 55:30:15 混合稠密参考（深度、法线这类逐像素的）、稀疏参考（盒子、骨架这类粗的）和不带结构的片段，最后一类让骨干保住普通视频的画质。</li>
+  <li><strong>随机放松</strong>：每段随机抽 α（§04），α 低时对稠密几何图做在线粗化，让模型同时见过紧的和松的几何。</li>
+  <li><strong>不贴类型标签</strong>：SolarRenderer 按参考类型给文字提示加固定规则（"这是深度图"之类）；PixRenderer 把这些标签去掉，让模型从结构本身和 α 推断该跟多紧。</li>
+  <li><strong>解码器的配对数据</strong>：见 §09，FlashVSR+ 开源片段跑冻结的 4 步模型得到。</li>
+</ul>
+</section>
+
+<section id="results">
+<h2><span class="n">§ 12</span>实验：速度、解码、通用渲染、长推演、体型冲突</h2>
+<p class="lead">主要对照是"3D-VAE 对照版"：骨干、数据、四阶段蒸馏都和 PixRenderer 一样，只是两头保留 Wan 3D VAE（解码也用缓存式因果解码）。外部对照有同为 5B 的 EdenLive（流式 4 步版和离线 48 步版）、1.3B 的 VACE（50 步），以及 33B 的 SolarRenderer 当上限参照。PixRenderer-Bi 是作者自己的离线双向 4 步版。默认设置：每块 12 帧、1280×704、24 fps、4 步、<code class="m">\alpha=1</code>，缓存是 9 个最近潜变量帧 + 3 个锚点；评测分数是三次运行的平均。</p>
+
+<h3>12.1 拆掉 VAE 省了什么：一次换一个部件</h3>
+<p>表 4 从对照版出发，每行只改一处：</p>
+<div class="scroll"><table>
+<thead><tr><th>编码器</th><th>色相增强</th><th>解码器</th><th>颜色泄漏 ↓</th><th>FPS ↑</th><th>峰值显存 GiB ↓</th><th>WorldDraft 总分 ↑</th><th>长推演 ↑</th><th>Verified-FF ↑</th></tr></thead>
+<tbody>
+<tr><td>3D VAE</td><td>–</td><td>3D VAE</td><td>44.50</td><td>2.79</td><td>39.27</td><td>60.38</td><td>58.73</td><td>68.33</td></tr>
+<tr><td>本文</td><td>–</td><td>3D VAE</td><td>40.94</td><td>3.06</td><td>38.07</td><td>59.81</td><td>59.35</td><td>67.81</td></tr>
+<tr><td>本文</td><td>✓</td><td>3D VAE</td><td>38.70</td><td>3.06</td><td>38.07</td><td>60.54</td><td>58.96</td><td>68.15</td></tr>
+<tr class="win"><td>本文</td><td>✓</td><td>本文</td><td>38.96</td><td>5.83</td><td>21.34</td><td>60.38</td><td>58.56</td><td>67.59</td></tr>
+</tbody></table></div>
+<p>分工很清楚：<strong>编码器管可控</strong>，不加色相增强也能把泄漏从 44.50 降到 40.94（自己训的编码器本身就比 VAE 少带颜色），加了增强降到 38.70；<strong>解码器管效率</strong>，FPS 从 3.06 到 5.83，显存 38.07 → 21.34 GiB。各项画质分全程在 1 分以内浮动。</p>
+<p>其他效率数字（图 2）：响应延迟（一块最后一帧参考到来，到这一块最后一帧画面出来）从 3.94 s 降到 1.71 s，快 2.3 倍；同为 5B 的流式 EdenLive 跑得更快，因为它不往序列里加结构 token，但它显存 28 GiB，比本文的 21 GiB 还多，WorldDraft 也低得多。</p>
+<p><strong>两卡实时</strong>：两张工作站卡流水并行，同一份权重换 FP8<a class="jr" href="#g-21">21</a> 加 SageAttention<a class="jr" href="#g-25">25</a>，第一块 4 步、之后每块 3 步（论文写作"4/3 步调度"），缓存缩成 4 个最近 + 3 个锚点，跑到 25.65 FPS。换算成每块：<code class="m">12/25.65=0.468</code> 秒，比 12 帧的播放时长 0.5 秒短，所以追得上播放。开源代码里的 <code>fast</code> 选项就是"后续块 3 步 + 更短缓存"。</p>
+
+<h3>12.2 解码器：和 3D VAE、压缩 VAE、社区小解码器比</h3>
+<p>图 3 和附录表 6，都在同样 52 条 4 步因果轨迹上：</p>
+<div class="scroll"><table>
+<thead><tr><th>解码器</th><th>参数</th><th>解码 (ms)</th><th>相对 Wan VAE 提速</th><th>PSNR ↑</th><th>LPIPS ↓</th><th>Seam32（→0）</th><th>E<sub>warp</sub> ↓</th></tr></thead>
+<tbody>
+<tr><td>Wan 3D VAE</td><td>555M</td><td>1,932.2</td><td>1.0×</td><td>27.75</td><td>0.1390</td><td>+0.60</td><td>8.64</td></tr>
+<tr><td>LightVAE-Pro（压缩 3D VAE）</td><td>346M</td><td>–</td><td>2.5×</td><td>27.68</td><td>–</td><td>–</td><td>9.50</td></tr>
+<tr><td>LightVAE-Lite（压缩 3D VAE）</td><td>152M</td><td>–</td><td>4.2×</td><td>27.57</td><td>–</td><td>–</td><td>9.38</td></tr>
+<tr><td>TAEW2.2</td><td>9.92M</td><td>13.5</td><td>–</td><td>27.19</td><td>0.1687</td><td>+1.64</td><td>10.30</td></tr>
+<tr><td>LightTAE v2</td><td>9.92M</td><td>13.4</td><td>–</td><td>27.55</td><td>0.1892</td><td>+0.62</td><td>8.35</td></tr>
+<tr><td>TAEW2.2-Super</td><td>19.0M</td><td>31.8</td><td>–</td><td>27.60</td><td>0.1585</td><td>+1.17</td><td>10.12</td></tr>
+<tr class="win"><td>PixRenderer 解码器</td><td>26.7M</td><td>75.1</td><td>25.7×</td><td>27.82</td><td>0.1545</td><td>−0.40</td><td>8.28</td></tr>
+</tbody></table></div>
+<p><code class="m">1932.2/75.1=25.7</code> 倍。它的 PSNR<a class="jr" href="#g-24">24</a> 是四个 720p 解码器（Wan VAE、两个 LightVAE、本文）里最高的，闪烁最低。压缩 3D VAE 再快也只有 4.2 倍，因为它们还是得从压缩潜变量里把每一帧恢复出来；隐状态解码器只剩上采样和时间对齐要做。社区的小解码器比它更快、无参考画质分 MUSIQ 也略高（TAEW2.2 71.58 对 70.67），但保真度和块缝都不如它。论文没说明这里 PSNR 对照的参考帧是什么；Wan VAE 自己也只有 27.75，说明参考不是 VAE 的输出。</p>
+
+<h3>12.3 通用渲染与外观冲突：WorldDraft</h3>
+<p>WorldDraft<a class="jr" href="#g-22">22</a> 有 432 个 5 秒用例，48 类场景，参考分粗盒子、仿真网格、精细预演三档，提示词分中性、对齐、冲突三种（冲突 = 提示词说的颜色和参考色块不一致）。总分下面有四个分项：世界保持 WP、渲染保真 RF、画质 VQ、外观持续 AP；另报精细参考在冲突提示下的颜色泄漏 SL<sub>P2</sub>。下表中间和下面两栏是作者在 <code class="m">\alpha=1</code>、不给第一帧的条件下自己跑的：</p>
+<div class="scroll"><table>
+<thead><tr><th>方法</th><th>规模</th><th>总分 ↑</th><th>WP ↑</th><th>RF ↑</th><th>VQ ↑</th><th>AP ↑</th><th>泄漏 ↓</th></tr></thead>
+<tbody>
+<tr><td colspan="8"><b>官方榜单（节选）</b></td></tr>
+<tr><td>LynnReal-Omni 2.0</td><td>32B</td><td>66.81</td><td>52.75</td><td>82.64</td><td>61.90</td><td>78.44</td><td>–</td></tr>
+<tr><td>Seedance 2.5</td><td>–</td><td>64.73</td><td>58.66</td><td>75.55</td><td>63.10</td><td>69.20</td><td>–</td></tr>
+<tr><td>Wan2.2-VACE</td><td>14B</td><td>62.43</td><td>60.52</td><td>70.25</td><td>64.11</td><td>62.09</td><td>–</td></tr>
+<tr><td>OmniWeaving</td><td>8.3B</td><td>57.62</td><td>61.61</td><td>66.37</td><td>62.02</td><td>58.01</td><td>–</td></tr>
+<tr><td colspan="8"><b>离线渲染器</b></td></tr>
+<tr><td>SolarRenderer</td><td>33B</td><td>64.08</td><td>64.32</td><td>71.49</td><td>62.71</td><td>63.19</td><td>57.15</td></tr>
+<tr><td>VACE（50 步）</td><td>1.3B</td><td>55.94</td><td>60.98</td><td>59.75</td><td>60.59</td><td>50.91</td><td>64.97</td></tr>
+<tr><td>EdenLive（48 步）</td><td>5B</td><td>60.14</td><td>56.70</td><td>61.97</td><td>62.35</td><td>55.98</td><td>34.29</td></tr>
+<tr><td>PixRenderer-Bi</td><td>5B</td><td>62.46</td><td>63.10</td><td>67.54</td><td>61.03</td><td>58.81</td><td>37.23</td></tr>
+<tr><td colspan="8"><b>流式 · 因果 4 步</b></td></tr>
+<tr><td>SolarRenderer</td><td>33B</td><td>64.11</td><td>64.01</td><td>71.26</td><td>62.16</td><td>62.57</td><td>78.91</td></tr>
+<tr><td>3D-VAE 对照版</td><td>5B</td><td>60.38</td><td>61.32</td><td>64.08</td><td>61.56</td><td>54.66</td><td>44.50</td></tr>
+<tr><td>EdenLive</td><td>5B</td><td>49.27</td><td>47.16</td><td>39.68</td><td>57.20</td><td>41.00</td><td>53.27</td></tr>
+<tr class="win"><td>PixRenderer</td><td>5B</td><td>60.38</td><td>60.22</td><td>63.84</td><td>61.05</td><td>54.50</td><td>38.96</td></tr>
+</tbody></table></div>
+<p>同为 5B 的流式渲染器里，PixRenderer 每个分项都领先 EdenLive（总分 60.38 对 49.27）。4 步因果的它还超过了 50 步的 VACE 和榜单上几个 8.3B–14B 的模型（OmniWeaving 57.62 等）。33B 的流式 SolarRenderer 总分更高，但泄漏是 78.91，基本照抄参考的颜色。离线的 48 步 EdenLive 泄漏最低（34.29），所以"泄漏最低"只在流式这一栏成立。</p>
+
+<h3>12.4 交互与长推演：PROWBench</h3>
+<p>PROWBench<a class="jr" href="#g-23">23</a> 有五个子集：10 段不给第一帧的 30 秒长推演、40 段已验证第一帧（Verified-FF）、20 段枪战、10 个四视角场景（每个视角独立渲染）、90 段未验证第一帧（Unverified-FF）。</p>
+<div class="scroll"><table>
+<thead><tr><th>方法</th><th>规模</th><th>长推演 ↑</th><th>Verified-FF ↑</th><th>枪战 ↑</th><th>多视角 ↑</th><th>Unverified-FF ↑</th></tr></thead>
+<tbody>
+<tr><td>CWM（榜单最高长推演）</td><td>–</td><td>52.50</td><td>67.02</td><td>64.07</td><td>80.70</td><td>65.61</td></tr>
+<tr><td>LynnReal-Omni 1.0（榜单）</td><td>32B</td><td>52.24</td><td>68.91</td><td>66.68</td><td>80.73</td><td>69.57</td></tr>
+<tr><td>SolarRenderer（流式）</td><td>33B</td><td>58.42</td><td>68.05</td><td>64.59</td><td>75.22</td><td>67.92</td></tr>
+<tr><td>3D-VAE 对照版（流式）</td><td>5B</td><td>58.73</td><td>68.33</td><td>65.31</td><td>74.42</td><td>67.52</td></tr>
+<tr><td>EdenLive（流式）</td><td>5B</td><td>48.64</td><td>67.32</td><td>64.78</td><td>77.72</td><td>63.89</td></tr>
+<tr class="win"><td>PixRenderer（流式）</td><td>5B</td><td>58.56</td><td>67.59</td><td>65.20</td><td>73.75</td><td>67.63</td></tr>
+</tbody></table></div>
+<p>30 秒长推演里错误会一块一块地累积，PixRenderer 58.56，比流式 EdenLive 的 48.64 高 10 分，也高过榜单最好的 52.50。五个子集上它和 33B 的流式 SolarRenderer、和自己的 3D-VAE 对照版基本持平，说明拆掉 VAE 没有伤到时间稳定性。EdenLive 只在多视角上领先，因为官方协议给它的是另一个模型（MiniMax-H3）生成的每视角第一帧；给 PixRenderer 同样的第一帧，它是 82.13 对 77.72。多视角一栏只平均了所有方法都有效的 8 个场景。在 60 秒推演的定性对比里，EdenLive 从第 15 秒起逐渐变暗。</p>
+
+<h3>12.5 体型冲突：盒子只给动作，不给体型</h3>
+<p>作者自建的测试：8 个角色 × 32 段结构 = 256 段、每段 121 帧、中性提示词，角色图和代理（盒子、球、火柴人）的身材比例故意不一致，每 4 帧打一次分。好的渲染器应该照代理的动作走，但体型保持角色图的样子。</p>
+<div class="scroll"><table>
+<thead><tr><th>方法</th><th>规模</th><th>头身比误差 ↓</th><th>身份相似度 ↑</th><th>单人检出率 ↑</th><th>肢体动作相关 ↑</th></tr></thead>
+<tbody>
+<tr><td>SolarRenderer（离线）</td><td>33B</td><td>0.0586</td><td>0.8691</td><td>0.9612</td><td>0.8517</td></tr>
+<tr><td>EdenLive（离线）</td><td>5B</td><td>0.0766</td><td>0.8954</td><td>0.9637</td><td>0.5902</td></tr>
+<tr><td>PixRenderer-Bi（离线）</td><td>5B</td><td>0.0555</td><td>0.8950</td><td>0.9666</td><td>0.7291</td></tr>
+<tr><td>SolarRenderer（流式）</td><td>33B</td><td>0.0945</td><td>0.8142</td><td>0.9396</td><td>0.7342</td></tr>
+<tr><td>3D-VAE 对照版（流式）</td><td>5B</td><td>0.0764</td><td>0.8845</td><td>0.9539</td><td>0.7348</td></tr>
+<tr><td>EdenLive（流式）</td><td>5B</td><td>0.1861</td><td>0.8171</td><td>0.8915</td><td>0.5370</td></tr>
+<tr class="win"><td>PixRenderer（流式）</td><td>5B</td><td>0.0733</td><td>0.8809</td><td>0.9558</td><td>0.7248</td></tr>
+</tbody></table></div>
+<p>头身比误差从流式 EdenLive 的 0.1861 降到 0.0733，四项全部领先，也低于 33B 的流式 SolarRenderer。VACE 1.3B 只在 7.7% 的帧里检出单个人（其余帧把人画没了或画成代理形状），另外三项没法算，表里没列。3D-VAE 对照版的 0.0764 和本文接近，作者自己也说这份鲁棒性主要来自训练：从松的参考里，模型学会了把盒子、球当成"位置和姿势"的提示，体型从角色图里取。</p>
+
+<h3>12.6 解码器能搬到别的模型上，也能做 4K</h3>
+<ul>
+  <li><strong>搬到冻结的 EdenLive</strong>（表 7，60 段带第一帧的 PROWBench 片段，参照 EdenLive 自己 3D VAE 的解码结果）：直接拿 PixRenderer 的解码器去读 EdenLive 的隐状态，PSNR 只有 22.61；适配 2,000 步就到 36.93，已经超过 EdenLive 默认的 LightTAE（33.68）；18,000 步到 37.76；再把最后的潜变量也拼进输入，38.06，超过 TAEW2.2-Super 的 37.86。</li>
+  <li><strong>离线 4K 精修</strong>（表 8，208 段，3840×2112）：流式出 720p 后，用 FlashVSR-v1.1 Tiny 超分到 4K，它自带的 45.34M 解码器又成了大头。换成一个 4.71M 的隐状态解码器（token 宽度减半，每 token 出 4×4 的特征块），每帧解码 180.2 → 124.3 ms，运动误差 0.4581 → 0.4350，无参考画质分 MUSIQ 49.28 → 48.33、DOVER 10.49 → 10.25，略低。双三次插值放大只有 MUSIQ 25.69。</li>
+</ul>
+</section>
+
+<section id="limits">
+<h2><span class="n">§ 13</span>局限，以及论文没告诉我们的事</h2>
+<ul>
+  <li><strong>训练离不开 VAE。</strong>骨干在 VAE 潜空间里训，解码器的答案是 VAE 解出来的画面，所以解码器的保真上限就是 VAE。LPIPS 上它确实还差一点（0.1545 对 0.1390）。</li>
+  <li><strong>单卡不实时。</strong>单卡 5.83 FPS，离 24 fps 差 4 倍；25.65 FPS 依赖两卡流水、FP8、后续块少一步、缩短缓存，这几项各自对画质的影响论文没拆开报。</li>
+  <li><strong>没写硬件型号。</strong>只说"workstation GPU"，没写是哪一款。</li>
+  <li><strong>颜色泄漏不是处处最低。</strong>离线 48 步 EdenLive 的泄漏（34.29）比 PixRenderer-Bi（37.23）和流式版（38.96）都低。</li>
+  <li><strong>体型冲突的提升大半来自训练</strong>，不是来自拆 VAE（§12.5）。</li>
+  <li><strong>"KV Cache"那一段 0.56 秒是什么，论文没展开。</strong>按这类流式模型的常见做法，是生成完一块后，用干净结果再过一遍骨干、把它的 K/V 写进缓存；本页据此标成"写 KV 缓存"，属推断。</li>
+  <li><strong>时间融合和解码器的结构细节只在代码里。</strong>论文只有文字描述；本页 §07、§08 的层数、通道、门的形式、运动场范围都取自开源代码。</li>
+  <li><strong>PSNR 的参考帧没交代</strong>（§12.2），一遍式缓存单独省了多少也没有消融（§5.3）。</li>
+  <li>WorldDraft、PROWBench 的打分都是基准自带的评判模型给的，体型冲突测试是作者自建的。</li>
+</ul>
+</section>
+
+<section id="verdict">
+<h2><span class="n">§ 14</span>我的判断 / 历史定位</h2>
+<p>这是一篇很"工程"的论文，核心论点只有一句：<strong>蒸馏到少步以后，3D VAE 成了瓶颈，而推理时它两头都可以不要。</strong>对照做得干净：同骨干、同数据、同蒸馏，只差两头的 VAE，表 4 一次换一个部件，把"编码器管可控、解码器管效率"拆得清清楚楚。</p>
+<p>三个设计各自都不复杂，但都抓住了点子：色相旋转在 YCbCr 里转，亮度和灰度图天然不动，一个式子满足两个约束；α 掺噪直接复用了骨干最熟悉的"加噪潜变量 + 时刻"的输入形式，所以蒸完还能调；读隐状态的解码器把信息瓶颈从 192 个数挪回 3072 个数，于是 26.7M 就够，而且 94% 的参数只是一个线性层。</p>
+<p>能逐项复现：代码、权重、数据都开源了，表里的消融也足够细。需要保留的是：它的"实时"是两卡加一串推理技巧的结果；画质上限仍被 VAE 卡着；和 33B 的 SolarRenderer 比总分还有差距。放在这条线上看，它和 <a href="m2r.html">M2R</a>（也自己重训了一个快 VAE）、<a href="lynnreal-omni.html">LynnReal-Omni</a>（轻量解码器蒸馏）一样，说明视频世界模型和参考渲染器走向实时以后，大家都在拿 VAE 开刀，PixRenderer 是把它拆得最彻底的一个。</p>
+<p>相关概念页：<a href="../concepts/generative-reference-rendering.html">生成式参考渲染</a>、<a href="../concepts/hue-rotation-augmentation.html">色相旋转增强</a>、<a href="../concepts/adherence-strength-relaxation.html">依从强度掺噪</a>、<a href="../concepts/hidden-state-pixel-readout.html">隐状态直读像素</a>。</p>
+</section>
+
+<section class="gloss" id="glossary">
+<h2><span class="n">术语</span>Glossary</h2>
+<ol>
+  <li id="g-01"><span class="term">生成式参考渲染</span> · 游戏引擎、模拟器或 agent 给出粗糙的结构视频，视频模型照着结构生成照片级视频；布局和动作听参考的，外观听文字和参考图的。</li>
+  <li id="g-02"><span class="term">结构参考</span> · 和相机对齐的粗画面：灰盒子、语义色块、深度图、线稿、点云、骨架、人体网格等。只说明"哪里有什么、怎么动"，不管长相。</li>
+  <li id="g-03"><span class="term">VAE / 潜变量</span> · 视频自编码器把像素压成小得多的潜变量（Wan2.2-TI2V-5B：每 4 帧 × 16×16 像素一格、48 通道），模型在潜变量上生成，再解码回像素。3D 指它在时间方向也做卷积。</li>
+  <li id="g-04"><span class="term">DiT</span> · 扩散 Transformer：用 Transformer 做去噪网络。Wan2.2-TI2V-5B 的 DiT 宽 3072、30 层，每 2×2 个潜变量格子拼成一个 token。</li>
+  <li id="g-05"><span class="term">流匹配 / rectified flow</span> · 训练网络预测从数据到噪声的直线路径上的速度 <code class="m">\boldsymbol\epsilon-\mathbf x_0</code>，生成时反向沿速度积分。</li>
+  <li id="g-06"><span class="term">少步蒸馏</span> · 训练一个学生模型，用几步（这里 4 步）走完老师几十步的生成路径。</li>
+  <li id="g-07"><span class="term">分块因果流式生成</span> · 视频一次生成一块（这里 12 帧），每块只看前面已经生成的块，可以边生成边播放、无限往下接。</li>
+  <li id="g-08"><span class="term">KV cache</span> · 已生成块在注意力里的 key/value 存起来，后面的块直接读，不用重算。PixRenderer 留最近 9 个潜变量帧。</li>
+  <li id="g-09"><span class="term">attention sink</span> · 永远留在缓存里的开头几个 token，给注意力一个稳定的落点。PixRenderer 留第一块的 3 个潜变量帧。</li>
+  <li id="g-10"><span class="term">颜色泄漏</span> · 结构参考里随手定的颜色（语义色块、包围盒的颜色）被原样画进视频。WorldDraft 用 SL<sub>P2</sub> 衡量精细参考在冲突提示下的泄漏。</li>
+  <li id="g-11"><span class="term">YCbCr（BT.601）</span> · 把 RGB 换成一个亮度 Y 和两个色差 Cb、Cr 的颜色空间；灰色的 Cb=Cr=0，在 (Cb,Cr) 平面上转角度就是转色相。</li>
+  <li id="g-12"><span class="term">pixel unshuffle</span> · 把每 k×k 个像素的通道叠到一起，长宽各缩 k 倍、通道乘 k²，不丢任何信息。4×4 时 3 通道变 48 通道。</li>
+  <li id="g-13"><span class="term">classifier-free guidance（CFG）</span> · 同一个模型分别在有条件、无条件下预测，把两者之差放大若干倍加回去，让输出更贴条件。</li>
+  <li id="g-14"><span class="term">RoPE / EchoRoPE</span> · 旋转位置编码：按位置旋转 query/key，使注意力分数只依赖坐标差。EchoRoPE 让同一帧的结构 token 和视频 token 共用坐标。</li>
+  <li id="g-15"><span class="term">LPIPS</span> · 感知距离：用预训练视觉网络（如 VGG）的多层特征比较两张图，越小越像，对纹理和模糊敏感。</li>
+  <li id="g-16"><span class="term">光流 / warp</span> · 光流是每个像素从上一帧到这一帧挪了多少；warp 是按光流把上一帧"推"到当前帧的位置。E<sub>warp</sub> 就是对齐后还剩下的差，衡量闪烁。</li>
+  <li id="g-17"><span class="term">平均速度</span> · 一段时间内的位移除以时长 <code class="m">u=(\mathbf x_t-\mathbf x_r)/(t-r)</code>；网络学会它，就能一步跨过一大段生成路径。</li>
+  <li id="g-18"><span class="term">DMD（分布匹配蒸馏）</span> · 用老师给的"真实"方向和一个在线评判网络给的"学生现状"方向之差，把学生的生成分布整体推向老师。</li>
+  <li id="g-19"><span class="term">DINOv3 特征对齐</span> · 训练时加一个辅助损失，让骨干某层的中间特征接近冻结的自监督视觉模型 DINOv3 的特征，帮模型早学到语义结构（REPA 一类做法）。</li>
+  <li id="g-20"><span class="term">LoRA</span> · 只训练权重旁边挂的一对低秩矩阵，不动原权重。阶段 3 用秩 256。</li>
+  <li id="g-21"><span class="term">BF16 / FP8</span> · 16 位和 8 位浮点数；FP8 每个数 1 字节，计算更快、显存更省，精度更低。</li>
+  <li id="g-22"><span class="term">WorldDraft</span> · 参考渲染基准：432 个 5 秒用例，三档参考精细度 × 三种提示词，报总分和世界保持、渲染保真、画质、外观持续四个分项。</li>
+  <li id="g-23"><span class="term">PROWBench</span> · 交互与长时程渲染基准，五个子集：30 秒长推演、已验证 / 未验证第一帧、枪战、四视角。</li>
+  <li id="g-24"><span class="term">PSNR</span> · 峰值信噪比：按逐像素均方误差换算的分贝数，越高越接近参考。</li>
+  <li id="g-25"><span class="term">SageAttention</span> · 一种把注意力里的矩阵乘量化到低精度来提速的注意力实现。</li>
+  <li id="g-26"><span class="term">FlashVSR</span> · 一套视频超分辨率模型；PixRenderer 用它的开源片段（FlashVSR+）造解码器训练对，用它的 Tiny 版做 4K 精修。</li>
+</ol>
+</section>
+
+<div class="sources">
+<span class="label">来源与说明</span>
+<ul>
+  <li>论文：<a href="https://arxiv.org/abs/2612.41443">PixRenderer: VAE-Free Streaming Generative Reference Rendering</a>（arXiv 2612.41443，2026-12）。正文第 1–6 节与附录 A、B 全部读过；相关工作只取了和对照有关的部分。</li>
+  <li>代码、权重、数据：<a href="https://github.com/Enderfga/PixRenderer">github.com/Enderfga/PixRenderer</a>。§05 的角色种类与时间位置、§07 的解码器层结构与参数账、§08 的时间融合公式、§10 的 4 步时刻表、§12.1 的 fast 选项，均取自开源代码，论文正文没有这些细节。</li>
+  <li>项目页：<a href="https://enderfga.cn/PixRenderer">enderfga.cn/PixRenderer</a>，有七种结构参考的样片和长视频。生成样片与定性对比图请看那里。</li>
+  <li>表格数字取自论文表 1–10 与图 2、3、6。手算例（压缩比与 token 数、两条流程的毫秒账与 FPS、色相旋转 180°、α 两档代入、一遍式缓存的 token 次、每 token 数值个数、解码器 26,744,246 参数、时间融合代入、平均速度、老师引导标量、两卡每块 0.468 秒）均经 python 复核；43% 的 token 次节省是本页换算。</li>
+  <li>本页所有图为按文字重绘的示意或交互玩具，不是论文原图。</li>
+</ul>
+</div>
+</main>
+
+<script>
+function math(){if(!window.katex){setTimeout(math,40);return}document.querySelectorAll('.formula').forEach(function(el){if(el.dataset.done)return;var src=el.textContent;try{katex.render(src,el,{displayMode:true,throwOnError:true});el.dataset.done='1'}catch(e){el.setAttribute('data-katex-fail','1');console.error('formula',e)}})}
+math();
+</script>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/controls/OrbitControls.js":"../vendor/three/OrbitControls.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const C={ink:'#1b1512',ink2:'#443832',muted:'#7a6c62',rule:'#c4b6a8',acc:'#14666b',acc2:'#dcecec',rust:'#a83b25',rust2:'#f4d8ce',gold:'#a46c08',gold2:'#f4e4b8',green:'#3f7354',card:'#fbf9f5',paper:'#f3efe8',grey:'#9b938a'};
+const $=id=>document.getElementById(id);
+const tex=s=>window.katex?katex.renderToString(s,{throwOnError:false}):s;
+const fx=(x,d)=>(Math.abs(x)<0.5*Math.pow(10,-d)?0:x).toFixed(d);
+const NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;if(parent)parent.appendChild(e);return e;}
+function seg(group,init,onPick){const bs=[...document.querySelectorAll(group+' button')];const pick=v=>{bs.forEach(b=>b.classList.toggle('on',b.dataset.v==String(v)));onPick(v);};bs.forEach(b=>b.addEventListener('click',()=>pick(b.dataset.v)));pick(init);return pick;}
+function row(k,v){return '<div class="row"><span class="k">'+k+'</span><span>'+v+'</span></div>';}
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+function gauss(r){const u=Math.max(1e-9,r()),v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function webglOK(){try{const c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'));}catch(e){return false;}}
+
+/* ============ Fig 02：一块的耗时 ============ */
+(function labLat(){
+  const svg=$('lat-svg');if(!svg)return;
+  const ENC={vae:405,ours:14.8},DEC={vae:1928,ours:75.1};
+  let n=4,enc='ours',dec='ours';
+  function parts(e,d){const st=d==='ours'?351:351.5,kv=d==='ours'?564:556;return [{k:'编码',v:ENC[e],c:e==='vae'?C.rust:C.acc},{k:'去噪',v:st*n,c:C.grey},{k:'写缓存',v:kv,c:'#c9c1b6'},{k:'解码',v:DEC[d],c:d==='vae'?C.rust:C.acc}];}
+  function draw(){
+    svg.innerHTML='';
+    const ref=parts('vae','vae'),cur=parts(enc,dec);
+    const tot=a=>a.reduce((s,p)=>s+p.v,0);
+    const T0=tot(ref),T1=tot(cur);
+    const X0=150,W=700,sc=W/Math.max(T0,600);
+    const bars=[{y:50,lab:'当前配置',a:cur,T:T1},{y:150,lab:'对照：两头 3D VAE',a:ref,T:T0}];
+    for(const b of bars){
+      el('text',{x:X0-12,y:b.y+30,class:'t4r'},svg,b.lab);
+      let x=X0;
+      for(const p of b.a){const w=p.v*sc;el('rect',{x:x,y:b.y,width:Math.max(w,0.8),height:48,fill:p.c,stroke:'#fbf9f5','stroke-width':1},svg);
+        if(w>58){el('text',{x:x+w/2,y:b.y+21,class:'t3w'},svg,p.k);el('text',{x:x+w/2,y:b.y+39,class:'t3w'},svg,(p.v>=100?Math.round(p.v).toLocaleString():p.v.toFixed(1))+' ms');}
+        x+=w;}
+      el('text',{x:x+8,y:b.y+30,class:'t4l'},svg,(Math.round(b.T/10)/100).toFixed(2)+' s');
+    }
+    const xr=X0+500*sc;
+    el('line',{x1:xr,y1:36,x2:xr,y2:212,class:'div'},svg);
+    el('text',{x:xr+4,y:232,class:'t4l'},svg,'实时线 0.5 s（12 帧 ÷ 24 fps）');
+    const vaeShare=(ENC[enc]*(enc==='vae')+DEC[dec]*(dec==='vae'))/T1;
+    el('text',{x:480,y:276,class:'t3'},svg,'当前配置：'+(12/(T1/1000)).toFixed(2)+' FPS · 3D VAE 占这一块的 '+Math.round(vaeShare*100)+'% · 离实时还差 '+(T1/500).toFixed(1)+' 倍');
+    const ro=$('lat-ro');
+    ro.innerHTML=row('一块的耗时',tex(fx(ENC[enc],1)+'+'+n+'\\times'+(dec==='ours'?'351':'351.5')+'+'+(dec==='ours'?564:556)+'+'+fx(DEC[dec],1)+'='+Math.round(T1).toLocaleString()+'\\,\\text{ms}'))+
+      row('帧率',tex('12\\div'+(T1/1000).toFixed(3)+'\\,\\text{s}='+(12/(T1/1000)).toFixed(2)+'\\,\\text{FPS}'))+
+      row('同步数下的对照',tex('12\\div'+(T0/1000).toFixed(3)+'='+(12/(T0/1000)).toFixed(2)+'\\,\\text{FPS}')+'，两头 VAE 占 '+Math.round(2333/T0*100)+'%')+
+      (n===4?row('核对',enc==='ours'&&dec==='ours'?'<span class="ok">论文：2.06 s / 5.83 FPS</span>':enc==='vae'&&dec==='vae'?'<span class="ok">论文：4.30 s / 2.79 FPS</span>':enc==='ours'&&dec==='vae'?'<span class="ok">论文表 4 第 2、3 行：3.06 FPS</span>':'<span class="k2">论文没报这种组合</span>'):row('说明','<span class="k2">论文只测了 4 步；这里按每步约 351 ms 线性外推</span>'));
+  }
+  $('lat-n').addEventListener('input',e=>{n=+e.target.value;draw();});
+  seg('#lat-enc','ours',v=>{enc=v;draw();});
+  seg('#lat-dec','ours',v=>{dec=v;draw();});
+})();
+
+/* ============ Fig 03：YCbCr 转色相 ============ */
+function ycc(r,g,b){return [0.299*r+0.587*g+0.114*b,-0.168736*r-0.331264*g+0.5*b,0.5*r-0.418688*g-0.081312*b];}
+function rgbOf(y,cb,cr){return [y+1.402*cr,y-0.344136*cb-0.714136*cr,y+1.772*cb];}
+function rotHue(rgb,th){const [y,cb,cr]=ycc(...rgb);const c=Math.cos(th),s=Math.sin(th);const out=rgbOf(y,cb*c-cr*s,cb*s+cr*c);return out.map(v=>Math.min(1,Math.max(0,v)));}
+const css=a=>'rgb('+a.map(v=>Math.round(v*255)).join(',')+')';
+(function labHue(){
+  const cv=$('hue-cv');if(!cv)return;
+  const PAL=[{k:'天空',c:[0.45,0.65,0.9]},{k:'建筑',c:[0.9,0.75,0.3]},{k:'道路',c:[0.55,0.45,0.65]},{k:'车',c:[0.8,0.3,0.3]},{k:'人',c:[0.3,0.75,0.4]},{k:'树',c:[0.2,0.5,0.3]}];
+  const GREYS=[0.2,0.4,0.6,0.8];
+  let th=0;
+  const ctx=cv.getContext('2d');
+  // 布局（语义图和深度图共用）：[区域, x,y,w,h, 深度灰度]
+  const LAYOUT=[[0,0,0,480,70,0.85],[1,20,20,130,90,0.55],[1,330,30,130,80,0.6],[5,170,40,40,70,0.5],[5,270,45,40,65,0.5],[2,0,110,480,40,0.3],[3,150,95,110,40,0.4],[4,300,72,22,60,0.45]];
+  function drawCanvas(){
+    ctx.fillStyle='#fbf9f5';ctx.fillRect(0,0,480,340);
+    for(const [i,x,y,w,h] of LAYOUT){ctx.fillStyle=css(rotHue(PAL[i].c,th));ctx.fillRect(x,y+20,w,h);}
+    for(const [,x,y,w,h,d] of LAYOUT){ctx.fillStyle=css([d,d,d]);ctx.fillRect(x,y+190,w,h);}
+    ctx.fillStyle='rgba(27,21,18,.8)';ctx.font='13px "Noto Sans SC",sans-serif';ctx.textAlign='left';
+    ctx.fillText('语义色块（彩色，会转）',4,15);ctx.fillText('深度图（灰度，不会转）',4,185);
+    ctx.fillStyle='rgba(122,108,98,1)';ctx.font='12px "Noto Sans SC",sans-serif';ctx.fillText('原色：',300,15);
+    PAL.forEach((p,i)=>{ctx.fillStyle=css(p.c);ctx.fillRect(340+i*22,4,16,13);});
+  }
+  const ro=$('hue-ro');
+  function readout(){
+    const car=[0.8,0.3,0.3];const [y,cb,cr]=ycc(...car);const c=Math.cos(th),s=Math.sin(th);const cb2=cb*c-cr*s,cr2=cb*s+cr*c;
+    const raw=rgbOf(y,cb2,cr2),cl=raw.map(v=>Math.min(1,Math.max(0,v)));const y2=ycc(...cl)[0];
+    const deg=Math.round(th*180/Math.PI);
+    ro.innerHTML=row('车 (0.8, 0.3, 0.3)',tex('Y='+y.toFixed(4)+',\\ \\mathrm{Cb}='+cb.toFixed(4)+',\\ \\mathrm{Cr}='+cr.toFixed(4)))+
+      row('转 '+deg+'°',tex('\\mathrm{Cb}\'='+fx(cb2,4)+',\\ \\mathrm{Cr}\'='+fx(cr2,4))+'　饱和度 '+tex('\\sqrt{\\mathrm{Cb}^2+\\mathrm{Cr}^2}='+Math.hypot(cb,cr).toFixed(4))+' 不变')+
+      row('换回 RGB',tex('('+cl.map(v=>v.toFixed(3)).join(',\\ ')+')')+' <span style="display:inline-block;width:14px;height:14px;vertical-align:middle;background:'+css(cl)+';border:1px solid #c4b6a8"></span>'+(raw.some(v=>v<0||v>1)?' <span class="k2">（有分量超出 0–1 被截断）</span>':''))+
+      row('亮度核对',tex('Y\'='+y2.toFixed(4))+(Math.abs(y2-y)<5e-4?' <span class="ok">和原来一样</span>':' <span class="bad">截断让亮度变了 '+fx(y2-y,4)+'</span>'))+
+      row('灰色 0.5',tex('\\mathrm{Cb}=\\mathrm{Cr}=0')+'，转多少度都是 (0.5, 0.5, 0.5) <span class="ok">不变</span>');
+  }
+  // 3D
+  const host=$('hue-3d');let v3=null;
+  if(webglOK()){
+    const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(Math.min(window.devicePixelRatio||1,2));r.setClearColor(C.card);host.appendChild(r.domElement);
+    const cam=new THREE.PerspectiveCamera(36,1,0.05,100);cam.up.set(0,0,1);cam.position.set(2.7,-3.0,2.3);
+    const ctl=new OrbitControls(cam,r.domElement);ctl.target.set(0,0,0.8);ctl.enableDamping=false;ctl.update();
+    const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xffffff,0xd8cfc4,1.5));const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(2,-3,5);scene.add(sun);
+    const K=3.2,H=2.2;// 色差放大 K 倍，亮度放大 H 倍
+    const line=(pts,color,dash)=>{const g=new THREE.BufferGeometry().setFromPoints(pts.map(p=>new THREE.Vector3(...p)));const m=dash?new THREE.LineDashedMaterial({color,dashSize:.06,gapSize:.05}):new THREE.LineBasicMaterial({color});const l=new THREE.Line(g,m);if(dash)l.computeLineDistances();scene.add(l);return l;};
+    line([[0,0,0],[0,0,H*1.08]],C.ink);line([[-1.8,0,0],[1.8,0,0]],C.muted);line([[0,-1.8,0],[0,1.8,0]],C.muted);
+    const disk=[];for(let a=0;a<=64;a++){const t=a/64*2*Math.PI;disk.push([1.6*Math.cos(t),1.6*Math.sin(t),0]);}line(disk,C.rule);
+    const label=(txt,pos,col)=>{const c=document.createElement('canvas');c.width=128;c.height=48;const g=c.getContext('2d');g.font='600 26px "Noto Sans SC",sans-serif';g.fillStyle=col;g.textAlign='center';g.fillText(txt,64,34);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));sp.position.set(...pos);sp.scale.set(.6,.225,1);scene.add(sp);};
+    label('亮度 Y',[0,0,H*1.16],C.ink);label('Cb',[1.95,0,0],C.muted);label('Cr',[0,1.95,0],C.muted);
+    const balls=[];
+    for(const p of PAL){const [y,cb,cr]=ycc(...p.c);const rad=Math.hypot(cb,cr)*K;const ring=[];for(let a=0;a<=64;a++){const t=a/64*2*Math.PI;ring.push([rad*Math.cos(t),rad*Math.sin(t),y*H]);}line(ring,C.rule,true);
+      line([[0,0,y*H],[cb*K,cr*K,y*H]],C.rule);
+      const m=new THREE.Mesh(new THREE.SphereGeometry(.09,24,16),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.6}));scene.add(m);balls.push({p,m});}
+    for(const gv of GREYS){const m=new THREE.Mesh(new THREE.SphereGeometry(.08,20,14),new THREE.MeshStandardMaterial({color:new THREE.Color(gv,gv,gv),roughness:.6}));m.position.set(0,0,gv*H);scene.add(m);}
+    v3={render(){r.render(scene,cam);},update(){for(const b of balls){const [y,cb,cr]=ycc(...b.p.c);const c=Math.cos(th),s=Math.sin(th);b.m.position.set((cb*c-cr*s)*K,(cb*s+cr*c)*K,y*H);const col=rotHue(b.p.c,th);b.m.material.color.setRGB(col[0],col[1],col[2],THREE.SRGBColorSpace);}this.render();},
+      fit(){const w=host.clientWidth||400,h=300;r.setSize(w,h,false);r.domElement.style.width='100%';r.domElement.style.height=h+'px';cam.aspect=w/h;cam.updateProjectionMatrix();this.render();}};
+    ctl.addEventListener('change',()=>v3.render());new ResizeObserver(()=>v3.fit()).observe(host);v3.fit();
+  }else{host.innerHTML='<p class="nogl">这个浏览器打不开 WebGL，3D 视图显示不出来；右边的图和读数照常更新。</p>';}
+  function update(){drawCanvas();readout();if(v3)v3.update();}
+  const sl=$('hue-t');sl.addEventListener('input',()=>{th=+sl.value*Math.PI/180;update();});
+  let timer=null;const btn=$('hue-play');
+  btn.addEventListener('click',()=>{if(timer){clearInterval(timer);timer=null;btn.textContent='播放';return;}btn.textContent='暂停';timer=setInterval(()=>{let d=+sl.value+3;if(d>180)d=-180;sl.value=d;th=d*Math.PI/180;update();},40);});
+  th=+sl.value*Math.PI/180;update();
+})();
+
+/* ============ Fig 04：α 掺噪 ============ */
+(function labAlpha(){
+  const cv=$('alpha-cv');if(!cv)return;const ctx=cv.getContext('2d');
+  const W=64,H=36;const z=new Float32Array(W*H),eps=new Float32Array(W*H);
+  const r=rng(11);for(let i=0;i<W*H;i++)eps[i]=gauss(r);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=-0.8;if(x>=8&&x<26&&y>=10&&y<30)v=1.2;
+    const cx=44,dx=x-cx;if(Math.hypot(dx,y-9)<3.2)v=1.4;if(Math.abs(dx)<=0.6&&y>=12&&y<=22)v=1.4;
+    if(y>=14&&y<=15&&Math.abs(dx)<=6)v=1.4;if(y>22&&y<=31&&Math.abs(Math.abs(dx)-(y-22)*0.55)<0.8)v=1.4;z[y*W+x]=v;}
+  function blur(a,k){const o=new Float32Array(W*H);const h=k>>1;for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0,n=0;for(let j=-h;j<=h;j++)for(let i=-h;i<=h;i++){const xx=x+i,yy=y+j;if(xx<0||yy<0||xx>=W||yy>=H)continue;s+=a[yy*W+xx];n++;}o[y*W+x]=s/n;}return o;}
+  function corr(a,b){let ma=0,mb=0;for(let i=0;i<a.length;i++){ma+=a[i];mb+=b[i];}ma/=a.length;mb/=b.length;let sab=0,saa=0,sbb=0;for(let i=0;i<a.length;i++){const p=a[i]-ma,q=b[i]-mb;sab+=p*q;saa+=p*p;sbb+=q*q;}return sab/Math.sqrt(saa*sbb);}
+  const zb=blur(z,7),zh=z.map((v,i)=>v-zb[i]);
+  let a=0.6,view='raw';
+  function panel(arr,ox,title){const pw=300,ph=pw*H/W,cell=pw/W;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const g=Math.max(0,Math.min(1,(arr[y*W+x]+2.5)/5));ctx.fillStyle=css([g,g,g]);ctx.fillRect(ox+x*cell,30+y*cell,cell+0.5,cell+0.5);}
+    ctx.strokeStyle=C.rule;ctx.strokeRect(ox,30,pw,ph);ctx.fillStyle=C.ink2;ctx.font='600 14px "Noto Sans SC",sans-serif';ctx.textAlign='center';ctx.fillText(title,ox+pw/2,20);}
+  function draw(){
+    ctx.fillStyle='#fbf9f5';ctx.fillRect(0,0,960,250);
+    const mix=z.map((v,i)=>a*v+(1-a)*eps[i]);const show=view==='blur'?blur(mix,7):mix;
+    panel(z,10,'干净结构潜变量');panel(eps,330,'噪声（固定一份）');panel(show,650,view==='blur'?'掺噪结果，7×7 平均后':'掺噪结果');
+    ctx.fillStyle=C.muted;ctx.font='13px "Noto Sans SC",sans-serif';ctx.fillText('× α = '+a.toFixed(2),160,232);ctx.fillText('× (1 − α) = '+(1-a).toFixed(2),480,232);ctx.fillText('相加',800,232);
+    const mb=blur(mix,7),mh=mix.map((v,i)=>v-mb[i]);
+    const ce=corr(mh,zh),cl=corr(mb,zb);
+    $('alpha-ro').innerHTML=row('代入式 1',tex('\\tilde z_S='+a.toFixed(2)+'\\,z_S+'+(1-a).toFixed(2)+'\\,\\epsilon_S,\\quad t_S=1000\\times'+(1-a).toFixed(2)+'='+Math.round(1000*(1-a))))+
+      row('一个格子',tex('z_S=1.2,\\ \\epsilon_S='+eps[20*W+15].toFixed(2)+'\\ \\Rightarrow\\ \\tilde z_S='+(a*1.2+(1-a)*eps[20*W+15]).toFixed(2)))+
+      row('噪声 ÷ 信号',tex((1-a).toFixed(2)+'\\div'+a.toFixed(2)+'='+((1-a)/a).toFixed(2)))+
+      row('边缘相关（细节）',ce.toFixed(2)+'　<span class="k2">右图减去自身 7×7 平均后与左图同样处理的相关</span>')+
+      row('布局相关（大尺度）',cl.toFixed(2)+'　<span class="k2">两者 7×7 平均后的相关</span>');
+  }
+  $('alpha-a').addEventListener('input',e=>{a=+e.target.value;draw();});
+  seg('#alpha-v','raw',v=>{view=v;draw();});
+})();
+
+/* ============ Fig 07：块缝 ============ */
+(function labSeam(){
+  const cv=$('seam-cv');if(!cv)return;const ctx=cv.getContext('2d');
+  const W=256,H=128,B=32,NX=8,NY=4;const truth=new Float32Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=y<84?150+70*(1-y/84):90+20*Math.sin(x/9)*0.5;if(Math.hypot(x-190,y-34)<18)v=245;if(x>40&&x<110&&y>50&&y<100)v=y<84?120:85;truth[y*W+x]=v;}
+  const r=rng(5);const e=[];for(let j=0;j<NY;j++){e.push([]);for(let i=0;i<NX;i++)e[j].push(r()*2-1);}
+  let mode='tok',amp=18;
+  function errAt(x,y){if(mode==='tok')return e[Math.floor(y/B)][Math.floor(x/B)]*amp;
+    let fx=(x+0.5)/B-0.5,fy=(y+0.5)/B-0.5;fx=Math.max(0,Math.min(NX-1,fx));fy=Math.max(0,Math.min(NY-1,fy));const i0=Math.floor(fx),j0=Math.floor(fy),i1=Math.min(NX-1,i0+1),j1=Math.min(NY-1,j0+1),tx=fx-i0,ty=fy-j0;
+    return amp*((e[j0][i0]*(1-tx)+e[j0][i1]*tx)*(1-ty)+(e[j1][i0]*(1-tx)+e[j1][i1]*tx)*ty);}
+  function img(fn,ox){const im=ctx.createImageData(W,H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const v=Math.max(0,Math.min(255,fn(x,y)));const k=(y*W+x)*4;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255;}
+    const off=document.createElement('canvas');off.width=W;off.height=H;off.getContext('2d').putImageData(im,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(off,ox,30,300,150);ctx.strokeStyle=C.rule;ctx.strokeRect(ox,30,300,150);}
+  function draw(){
+    ctx.fillStyle='#fbf9f5';ctx.fillRect(0,0,960,260);ctx.fillStyle=C.ink2;ctx.font='600 14px "Noto Sans SC",sans-serif';ctx.textAlign='center';
+    ctx.fillText('真实画面',160,20);ctx.fillText(mode==='tok'?'逐 token 解码':'先卷积混合再解码',480,20);ctx.fillText('误差图（×3）',800,20);
+    img((x,y)=>truth[y*W+x],10);img((x,y)=>truth[y*W+x]+errAt(x,y),330);img((x,y)=>128+3*errAt(x,y),650);
+    ctx.strokeStyle='rgba(168,59,37,.35)';ctx.setLineDash([3,3]);for(let i=1;i<NX;i++){const X=650+i*300/NX;ctx.beginPath();ctx.moveTo(X,30);ctx.lineTo(X,180);ctx.stroke();}for(let j=1;j<NY;j++){const Y=30+j*150/NY;ctx.beginPath();ctx.moveTo(650,Y);ctx.lineTo(950,Y);ctx.stroke();}ctx.setLineDash([]);
+    ctx.fillStyle=C.muted;ctx.font='13px "Noto Sans SC",sans-serif';ctx.fillText('虚线 = token 边界（每 32 像素）',800,200);
+    let sb=0,nb=0,si=0,ni=0,ab=0;for(let y=0;y<H;y++)for(let x=1;x<W;x++){const d=Math.abs(errAt(x,y)-errAt(x-1,y));if(x%B===0){sb+=d;nb++;}else{si+=d;ni++;}}
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++)ab+=Math.abs(errAt(x,y));
+    const seam=sb/nb-si/ni;
+    $('seam-ro').innerHTML=row('平均误差大小',(ab/W/H).toFixed(2)+' 灰度　<span class="k2">两种方式这一项差不多</span>')+
+      row('边界上的平均跳变',(sb/nb).toFixed(2))+row('块内部的平均跳变',(si/ni).toFixed(3))+
+      row('块缝（前者 − 后者）',(mode==='tok'?'<span class="bad">':'<span class="ok">')+seam.toFixed(2)+'</span>　<span class="k2">论文表 5 的真实 Seam32：FastFrames 式 +45.68 · 本文 −0.40</span>');
+  }
+  seg('#seam-m','tok',v=>{mode=v;draw();});
+  $('seam-a').addEventListener('input',ev=>{amp=+ev.target.value;draw();});
+})();
+
+/* ============ Fig 08：时间融合 ============ */
+(function labFuse(){
+  const cv=$('fuse-cv');if(!cv)return;const ctx=cv.getContext('2d');
+  const X=96,K=24,SP=2.5,G=0.5;
+  const pos=k=>18+SP*k;
+  const truth=[];for(let k=0;k<K;k++){const a=new Float32Array(X);for(let x=0;x<X;x++)a[x]=0.35+0.12*Math.sin(x/8)+0.55*Math.exp(-((x-pos(k))**2)/(2*3.5*3.5));truth.push(a);}
+  const r=rng(3);const off=[];for(let L=0;L<6;L++){const ph=r()*6.28,b=(r()*2-1)*0.07;const a=new Float32Array(X);for(let x=0;x<X;x++)a[x]=b+0.06*Math.sin(x/6+ph);off.push(a);}
+  const dec=truth.map((t,k)=>t.map((v,x)=>v+off[k>>2][x]+0.006*(r()*2-1)));
+  function flow(k,x){return SP*Math.exp(-((x-pos(k))**2)/(2*6*6));}
+  function warp(a,k,useFlow){const o=new Float32Array(X);for(let x=0;x<X;x++){const s=x-(useFlow?flow(k,x):0);const i=Math.floor(s),t=s-i;const g=j=>a[Math.max(0,Math.min(X-1,j))];o[x]=g(i)*(1-t)+g(i+1)*t;}return o;}
+  const PAPER={full:8.28,nofuse:17.02,noflow:8.78,nocache:11.92};
+  let mode='full';
+  function run(){const f=[];for(let k=0;k<K;k++){const c=dec[k];if(k===0||mode==='nofuse'||(mode==='nocache'&&k%4===0)){f.push(c);continue;}
+      const w=warp(dec[k-1],k,mode!=='noflow');f.push(c.map((v,x)=>v+G*(w[x]-v)));}return f;}
+  function draw(){
+    const f=run();ctx.fillStyle='#fbf9f5';ctx.fillRect(0,0,960,330);
+    const px=5,py=11,ox=20,oy=30;
+    for(let k=0;k<K;k++)for(let x=0;x<X;x++){const v=Math.max(0,Math.min(1,f[k][x]));ctx.fillStyle=css([v,v,v]);ctx.fillRect(ox+x*px,oy+k*py,px+0.5,py+0.5);}
+    ctx.strokeStyle=C.rust;ctx.setLineDash([4,3]);for(let L=1;L<6;L++){const Y=oy+L*4*py;ctx.beginPath();ctx.moveTo(ox,Y);ctx.lineTo(ox+X*px,Y);ctx.stroke();}ctx.setLineDash([]);
+    ctx.fillStyle=C.ink2;ctx.font='600 14px "Noto Sans SC",sans-serif';ctx.textAlign='center';ctx.fillText('时空图：横 = 像素，纵 = 帧',ox+X*px/2,20);
+    const fl=[0];for(let k=1;k<K;k++){const w=warp(f[k-1],k,true),wt=warp(truth[k-1],k,true);let s=0;for(let x=0;x<X;x++){const d=(f[k][x]-w[x])-(truth[k][x]-wt[x]);s+=d*d;}fl.push(s/X*1000);}
+    const bx=540,bw=400,base=oy+K*py,mx=4;
+    ctx.fillText('每帧闪烁（均方 ×1000）',bx+bw/2,20);
+    ctx.strokeStyle=C.rule;ctx.beginPath();ctx.moveTo(bx,base);ctx.lineTo(bx+bw,base);ctx.stroke();
+    for(let k=1;k<K;k++){const h=Math.min(fl[k],mx)/mx*(K*py-10);const x=bx+(k-0.5)*bw/K;ctx.fillStyle=k%4===0?C.rust:C.acc;ctx.fillRect(x-5,base-h,10,h);if(fl[k]>mx){ctx.fillStyle=C.rust;ctx.fillText('↑',x,base-h-4);}}
+    ctx.fillStyle=C.muted;ctx.font='12px "Noto Sans SC",sans-serif';for(let L=1;L<6;L++)ctx.fillText('交界',bx+(4*L-0.5)*bw/K,base+16);
+    const mean=fl.slice(1).reduce((a,b)=>a+b,0)/(K-1);const bnd=[4,8,12,16,20].map(k=>fl[k]);const mb=bnd.reduce((a,b)=>a+b,0)/5;
+    const names={full:'完整',nofuse:'去掉时间融合',noflow:'去掉运动估计',nocache:'交界处清空缓存'};
+    $('fuse-ro').innerHTML=row('融合怎么算',mode==='nofuse'?tex('\\mathbf f_k=\\mathbf c_k'):tex('\\mathbf f_k=\\mathbf c_k+0.5\\,\\big(\\mathcal W(\\mathbf c_{k-1}'+(mode==='noflow'?',\\,\\mathbf 0':',\\,\\mathbf u_k')+')-\\mathbf c_k\\big)')+(mode==='nocache'?'，但 '+tex('k')+' 是 4 的倍数时门取 0':''))+
+      row('玩具：平均闪烁',mean.toFixed(2)+'　其中交界帧平均 '+mb.toFixed(2)+'，其余帧 '+((mean*(K-1)-mb*5)/(K-6)).toFixed(2))+
+      row('论文表 5：'+names[mode],'<b>E<sub>warp</sub> = '+PAPER[mode].toFixed(2)+'</b>');
+  }
+  seg('#fuse-m','full',v=>{mode=v;draw();});
+})();
+
+/* ============ Fig 09：老师引导 ============ */
+(function labCfg(){
+  const svg=$('cfg-svg');if(!svg)return;
+  const VN=[1.0,0.2],VCS=[1.4,0.8],VC=[1.6,0.3],WC=3;
+  let a=1,ws=0.5;
+  const P=([x,y])=>[130+x*190,350-y*72];
+  function arrow(p,q,color,w){const [x1,y1]=P(p),[x2,y2]=P(q);const L=Math.hypot(x2-x1,y2-y1);if(L<2)return;el('line',{x1,y1,x2,y2,stroke:color,'stroke-width':w||3},svg);
+    const ux=(x2-x1)/L,uy=(y2-y1)/L,s=11;el('path',{d:'M'+x2+','+y2+' L'+(x2-s*ux+s*0.5*uy)+','+(y2-s*uy-s*0.5*ux)+' L'+(x2-s*ux-s*0.5*uy)+','+(y2-s*uy+s*0.5*ux)+' Z',fill:color},svg);}
+  function draw(){
+    svg.innerHTML='';
+    for(let gx=0;gx<=4;gx+=0.5){const [x]=P([gx,0]);el('line',{x1:x,y1:20,x2:x,y2:350,class:'grid','stroke-opacity':gx%1?0.4:1},svg);el('text',{x,y:368,class:'t4'},svg,String(gx));}
+    for(let gy=0;gy<=4.5;gy+=0.5){const [,y]=P([0,gy]);el('line',{x1:130,y1:y,x2:130+4*190,y2:y,class:'grid','stroke-opacity':gy%1?0.4:1},svg);if(gy%1===0)el('text',{x:118,y:y+4,class:'t4r'},svg,String(gy));}
+    const tt=[WC*(VCS[0]-VN[0]),WC*(VCS[1]-VN[1])],st=[a*ws*(VCS[0]-VC[0]),a*ws*(VCS[1]-VC[1])];
+    const m1=[VN[0]+tt[0],VN[1]+tt[1]],res=[m1[0]+st[0],m1[1]+st[1]];
+    for(const [v,lab] of [[VN,'只看结构'],[VCS,'文字+结构'],[VC,'只看文字']]){const [x,y]=P(v);el('circle',{cx:x,cy:y,r:6,fill:'#fff',stroke:C.ink2,'stroke-width':1.5},svg);el('text',{x:x+10,y:y+18,class:'t4l'},svg,lab);}
+    arrow(VN,m1,C.gold,4);arrow(m1,res,C.acc,4);arrow(VN,res,C.rust,2.5);
+    const [rx,ry]=P(res);el('text',{x:rx+10,y:ry-6,class:'t4l'},svg,'老师 = ('+res[0].toFixed(2)+', '+res[1].toFixed(2)+')');
+    const [mx,my]=P([(VN[0]+m1[0])/2,(VN[1]+m1[1])/2]);el('text',{x:mx+16,y:my+16,class:'t4l'},svg,'文字项');
+    if(Math.hypot(...st)>0.05){const [sx,sy]=P([(m1[0]+res[0])/2,(m1[1]+res[1])/2]);el('text',{x:sx+12,y:sy+4,class:'t4l'},svg,'结构项');}
+    const v2=a=>'('+a[0].toFixed(2)+',\\,'+a[1].toFixed(2)+')';
+    $('cfg-ro').innerHTML=row('文字项',tex('3\\times\\big((1.4,0.8)-(1.0,0.2)\\big)='+v2(tt)))+
+      row('结构项',tex(a.toFixed(2)+'\\times'+ws+'\\times\\big((1.4,0.8)-(1.6,0.3)\\big)='+v2(st)))+
+      row('老师给的速度',tex('(1.0,0.2)+'+v2(tt)+'+'+v2(st)+'='+v2(res)))+
+      row('结构项占多大',tex('\\alpha w_s='+(a*ws).toFixed(3))+(ws==0?'　<span class="k2">结构引导权重为 0 时 α 怎么拧都没用</span>':'　<span class="k2">α 只改结构项的长度，不改它的方向</span>'));
+  }
+  $('cfg-a').addEventListener('input',e=>{a=+e.target.value;draw();});
+  seg('#cfg-w','0.5',v=>{ws=+v;draw();});
+})();
+</script>
+<!-- gloss-popover:start -->
+<style>
+.jr-pop{position:fixed;z-index:1002;right:20px;left:auto;top:50%;bottom:auto;transform:translateY(-50%);width:min(330px,86vw);max-height:78vh;overflow:auto;background:var(--paper-card,#f7f1de);color:var(--ink,#181410);border:1px solid var(--rule,#bfb398);border-left:4px solid var(--accent,#9b2c2c);border-radius:6px;box-shadow:0 10px 34px rgba(24,20,16,.20);padding:16px 20px 16px 18px;font-family:'Newsreader','Noto Serif SC',Georgia,serif;font-size:15px;line-height:1.62;opacity:1;pointer-events:auto;transition:none;display:none;}
+.jr-pop.show{display:block;transform:translateY(-50%);animation:jrPopIn .18s ease;}
+@keyframes jrPopIn{from{opacity:0;}to{opacity:1;}}
+.jr-pop .jr-pop-num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent,#9b2c2c);font-weight:700;letter-spacing:1px;margin-right:4px;}
+.jr-pop .jr-pop-close{position:absolute;top:6px;right:9px;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--muted,#7a6f5d);border:none;background:none;line-height:1;}
+.jr-pop .jr-pop-close:hover{color:var(--ink,#181410);}
+.jr-pop .term{font-family:'Fraunces',serif;font-weight:700;font-style:italic;}
+.jr-pop a{color:var(--accent,#9b2c2c);}
+a.jr.jr-active{background:var(--accent,#9b2c2c);border-color:var(--accent,#9b2c2c);color:var(--paper,#f0e9d6)!important;}
+a.jr:focus-visible{outline:2px solid var(--accent,#9b2c2c);outline-offset:2px;}
+@media(max-width:820px){.jr-pop,.jr-pop.show{right:0;left:0;bottom:0;top:auto;transform:none;width:auto;max-height:55vh;border-radius:12px 12px 0 0;border-left:1px solid var(--rule,#bfb398);border-top:4px solid var(--accent,#9b2c2c);}}
+@media print{.jr-pop{display:none!important;}}
+</style>
+<script>
+(function(){
+  // 不在这里快照：这段比 mathify 先跑，存下来的是没渲染的 LaTeX 源码，
+  // 浮卡里就会显示成 x=\mu +\sigma \epsilon。改成点开时现读 DOM。
+  if(!document.querySelector('.gloss ol li[id^="g-"]'))return;
+  var pop=document.createElement('div');pop.className='jr-pop';
+  pop.innerHTML='<button class="jr-pop-close" aria-label="close">✕</button><div class="jr-pop-body"></div>';
+  document.body.appendChild(pop);
+  var body=pop.querySelector('.jr-pop-body');var active=null;
+  function hide(){pop.classList.remove('show');if(active){active.classList.remove('jr-active');active=null;}}
+  pop.querySelector('.jr-pop-close').addEventListener('click',hide);
+  document.querySelectorAll('a.jr[href^="#g-"]').forEach(function(a){
+    a.addEventListener('click',function(e){
+      var id=a.getAttribute('href').slice(1);
+      if(!document.getElementById(id))return;
+      e.preventDefault();
+      var li=document.getElementById(id); if(!li) return;
+      body.innerHTML='<span class="jr-pop-num">'+id.replace('g-','')+'</span> '+li.innerHTML;
+      pop.classList.add('show');
+      if(active)active.classList.remove('jr-active');active=a;a.classList.add('jr-active');
+    });
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')hide();});
+  document.addEventListener('click',function(e){
+    if(pop.classList.contains('show')&&!pop.contains(e.target)&&!(e.target.closest&&e.target.closest('a.jr')))hide();
+  });
+})();
+</script>
+<!-- gloss-popover:end -->
+<!-- mathify:start -->
+<script>
+// 把 <code class="m"> 里的 LaTeX 渲染成 KaTeX。就这一件事。
+//
+// 这里曾经有一层 toTex()：把 unicode 松散记号(θbase / xₜ / L_G^adv)在运行时"猜"成
+// LaTeX。猜错了不报错，只是渲染成别的东西——把函数名 max 吞成 θ 的下标、把 ^adv 读成
+// "^a 加正文 dv"、把 MemGPT 的 archival_memory_search() 当成公式。而且它跟 .formula
+// 那条"手写 LaTeX 原样渲染"的路径行为不一致，同一条式子在两处会长得不一样。
+//
+// 那套转换已搬到离线（tex_migrate.py）：跑一次、用真 KaTeX 逐条校验、写回源码。
+// 错误从此出现在校验里，不再藏在渲染结果里。运行时只剩"原样渲染"，零猜测。
+(function(){
+  function run(){
+    if(!window.katex) return;
+    document.querySelectorAll('code.m').forEach(function(el){
+      if(el.dataset.mathified) return;
+      if(el.closest('pre')) return;
+      try{
+        el.innerHTML = katex.renderToString((el.textContent||'').trim(),
+                                            {throwOnError:true, displayMode:false});
+        el.dataset.mathified='1';
+        el.classList.add('mathified');
+      }catch(e){
+        console.warn('[mathify] KaTeX 拒绝:', el.textContent, e.message);
+      }
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(run,0);});
+  else setTimeout(run,0);
+})();
+</script>
+<style>
+code.mathified{border:none;background:none;padding:0;font-size:1em}
+/* 很多页写过 `.某卡片 span{display:block}` 这类后代规则。KaTeX 内部全是 <span>，
+   会被整片顶成块级，公式就一个原子一行竖着排（krea-2 的 .lap-case、drift-ar 的
+   .recipe 都栽过）。这条特异度 (0,1,1) 压得住那些页面规则（同分但注入更靠后），
+   又低于 KaTeX 自己的 .katex .vlist>span 等 (0,2,x) 规则，不会破坏它的排版。 */
+.katex span{display:inline}
+.var code.mathified,.symbol code.mathified{color:#7e2e20}
+/* 符号格子里"开头那个 code 是标签、单独成行"的样式会连说明文字里的行内 code 一起顶成
+   块级，读起来像莫名其妙的断行。只有第一个 code 该是块级。 */
+.sym code:not(:first-child),.symbol code:not(:first-child),
+.var code:not(:first-child),.vars code:not(:first-child){display:inline;width:auto;margin-bottom:0}
+/* ……而这条只挡住了"别的 code 变块级"，从来没真的把第一个设成块级：各页 CSS 只给 <b>
+   写了 display:block。于是 code.m 当标签时会跟说明文字挤在同一行。缺的一半补在这里；
+   只认 .m —— 普通 <code> 还带着边框底色，撑成块级会变成一条通栏的框。 */
+.sym>code.m:first-child,.symbol>code.m:first-child,
+.var>code.m:first-child,.vars>code.m:first-child{display:block;margin-bottom:4px}
+</style>
+<!-- mathify:end -->
+</body>
+</html>

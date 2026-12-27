@@ -1,7 +1,7 @@
 ---
 name: teacher-forced-anyflow
 type: concept
-sources: [solarwm]
+sources: [solarwm, pixrenderer]
 updated: 2026-09-14
 ---
 

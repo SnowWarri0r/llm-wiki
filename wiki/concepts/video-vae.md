@@ -1,7 +1,7 @@
 ---
 name: video-vae
 type: concept
-sources: [mrt, ltx-2, longcat-video-avatar-1-5, lynnreal-omni, m2r]
+sources: [mrt, ltx-2, longcat-video-avatar-1-5, lynnreal-omni, m2r, pixrenderer]
 updated: 2026-08-05
 ---
 

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>隐状态直读像素 · 不解潜变量，直接从骨干最后一层出画面 · Concept</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..900,0..100,0..1&family=Newsreader:opsz,wght@6..72,300..700&family=Noto+Serif+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="../vendor/katex/katex-swap.min.css" rel="stylesheet" />
+<script defer src="../vendor/katex/katex.min.js"></script>
+<style>
+.concept-body .math-inline {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.concept-body .math-display {
+  max-width: 100%;
+  margin: 22px 0;
+  padding: 17px 20px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--moss);
+  border-radius: 3px;
+  background: var(--paper-3);
+  color: var(--ink);
+  text-align: center;
+  -webkit-overflow-scrolling: touch;
+}
+.page.concept[data-cat="topics"] .concept-body .math-display { border-left-color: var(--ochre); }
+.page.concept[data-cat="threads"] .concept-body .math-display { border-left-color: #6b4a8a; }
+.concept-body .math-display .katex-display { margin: 0; }
+.concept-body .tex-error { color: var(--brick); font-family: 'JetBrains Mono', monospace; }
+</style>
+<link rel="stylesheet" href="../style.css?v=43080b49" />
+</head>
+<body>
+<!-- wiki-nav:start -->
+<style>
+.wiki-nav {
+  background: #181410; color: #e8e0c8;
+  padding: 8px 22px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid #3a3128;
+  position: sticky; top: 0; z-index: 1001;
+}
+.wiki-nav a { color: #e8e0c8; text-decoration: none; border-bottom: none; }
+.wiki-nav a:hover { color: #efd6c8; }
+.wiki-nav .ws-r { color: #b8841c; }
+</style>
+<div class="wiki-nav">
+  <span><a href="../index.html">← 个人 wiki / index</a></span>
+  <span class="ws-r"><a href="../concepts.html" style="color:#b8841c;">concepts</a> · hidden-state-pixel-readout</span>
+</div>
+<!-- wiki-nav:end -->
+<div class="page concept" data-cat="concepts">
+
+<header class="concept-header">
+  <span class="concept-badge cat-concept">Concept</span>
+  <h1>隐状态直读像素 · 不解潜变量，直接从骨干最后一层出画面</h1>
+</header>
+
+<article class="concept-body">
+<h2>一句话</h2>
+<p>跳过 VAE 解码器，用一个小卷积网络把扩散骨干最后一层的隐状态直接变成像素。</p>
+<h2>直觉</h2>
+<p>扩散骨干最后一层算出一个很宽的向量（Wan2.2-5B 是 3072 维），再经过一个"输出投影"压成 192 个数的潜变量，VAE 解码器再从这 192 个数还原出 12,288 个像素值。</p>
+<p>这就像把一份详细的设计稿先压成一张缩略图，再请人照缩略图把原图画回来。既然设计稿就在手边，直接照设计稿画更省事：信息没被压掉，解码器只需要做"放大 + 对齐时间"，所以可以小得多。</p>
+<p>为什么少步蒸馏以后才值得做：去噪 4 步以后，VAE 解码（约 1.9 秒/块）比去噪本身还慢。</p>
+<h2>怎么做的</h2>
+<p>PixRenderer 的做法（结构细节取自开源代码）：</p>
+<ol>
+<li>只在最后一个去噪步读隐状态 <span class="tex math-inline" data-display="false">s_{\mathrm{last}}</span>（输出投影之前），骨干整个冻结，不改蒸馏轨迹，不增加骨干计算。</li>
+<li>层归一化 + 线性层：每个 token 的 3072 维 → 4 帧 × 8×8 × 32 通道的小特征块。</li>
+<li>按 token 网格拼回去，先用 3×3 卷积和残差块跨 token 混合（消掉块缝），再做时间融合（和上一帧对齐、按门借特征，防闪烁）。</li>
+<li>两级 2× 双线性上采样 + 卷积，出 RGB。</li>
+<li>训练答案用同一轨迹的 3D VAE 解码结果，不用原视频：<span class="tex math-inline" data-display="false">\mathcal L=\|R_\phi(s_{\mathrm{last}})-D(\hat{\mathbf z}_0)\|_1+0.045\,\mathcal L_{\mathrm{LPIPS}}</span>。</li>
+</ol>
+<p>和前作的区别：FastFrames 每个 token 各自解码成一块像素（块缝明显，Seam32 +45.68）；DWD、pi-H3 要解冻骨干最后几块再加正则。</p>
+<h2>数字例子</h2>
+<p>一个 token 管 32×32 像素 × 4 帧：</p>
+<ul>
+<li>要还原的像素值：<span class="tex math-inline" data-display="false">32\times32\times3\times4=12288</span>。</li>
+<li>输出投影后的潜变量：<span class="tex math-inline" data-display="false">2\times2</span> 格 × 48 通道 <span class="tex math-inline" data-display="false">=192</span>，VAE 要放大 <span class="tex math-inline" data-display="false">12288/192=64</span> 倍。</li>
+<li>隐状态：3072 维，只需放大 <span class="tex math-inline" data-display="false">12288/3072=4</span> 倍。</li>
+</ul>
+<p>参数账：线性层 <span class="tex math-inline" data-display="false">3072\times8192+8192=25{,}174{,}016</span>，其余卷积约 1.57M，合计约 26.7M（Wan VAE 解码器 555M）。速度 <span class="tex math-inline" data-display="false">1932.2/75.1\approx25.7</span> 倍。</p>
+<p>代价：它学的是模仿 VAE，保真上限就是 VAE；LPIPS 0.1545 仍逊于 VAE 的 0.1390。</p>
+<h2>链接</h2>
+<ul>
+<li><a href="../papers/pixrenderer.html">pixrenderer</a> · 提出这套解码器</li>
+<li><a href="../concepts/video-vae.html">video-vae</a> · 被替换掉的部件</li>
+<li><a href="../concepts/lightweight-decoder-distillation.html">lightweight-decoder-distillation</a> · 另一条路：蒸一个小的潜变量解码器</li>
+<li><a href="../concepts/pixel-diffusion-decoder.html">pixel-diffusion-decoder</a> · 又一条路：在像素空间解码</li>
+</ul>
+</article>
+
+<div class="concept-backlinks">
+  <span class="label">引用此页的内容 · 1 处</span>
+  <ul><li><a href="../papers/pixrenderer.html"><span class="cat">paper</span>PixRenderer · 不要 VAE 的流式参考渲染器</a></li></ul>
+</div>
+
+<div class="colophon">
+  <span>Auto-rendered from <code>wiki/concepts/hidden-state-pixel-readout.md</code></span>
+  <span>← <a href="../index.html">个人 wiki / index</a></span>
+</div>
+
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.tex').forEach(function (el) {
+    try {
+      katex.render(el.textContent.trim(), el, {
+        displayMode: el.dataset.display === 'true',
+        throwOnError: false,
+        strict: false
+      });
+    } catch (e) { el.classList.add('tex-error'); }
+  });
+});
+</script>
+<script>
+// 滚动进视口 → 给 figure 加 .play（播一次就 disconnect），驱动 .reveal/.draw/.pulse
+(function () {
+  var figs = document.querySelectorAll('figure');
+  if (!('IntersectionObserver' in window) || !figs.length) {
+    figs.forEach(function (f) { f.classList.add('play'); });
+    return;
+  }
+  var obs = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('play'); obs.unobserve(e.target); }
+    });
+  }, { threshold: 0.25 });
+  figs.forEach(function (f) { obs.observe(f); });
+})();
+</script>
+<!-- mathify:start -->
+<script>
+// 把 <code class="m"> 里的 LaTeX 渲染成 KaTeX。就这一件事。
+//
+// 这里曾经有一层 toTex()：把 unicode 松散记号(θbase / xₜ / L_G^adv)在运行时"猜"成
+// LaTeX。猜错了不报错，只是渲染成别的东西——把函数名 max 吞成 θ 的下标、把 ^adv 读成
+// "^a 加正文 dv"、把 MemGPT 的 archival_memory_search() 当成公式。而且它跟 .formula
+// 那条"手写 LaTeX 原样渲染"的路径行为不一致，同一条式子在两处会长得不一样。
+//
+// 那套转换已搬到离线（tex_migrate.py）：跑一次、用真 KaTeX 逐条校验、写回源码。
+// 错误从此出现在校验里，不再藏在渲染结果里。运行时只剩"原样渲染"，零猜测。
+(function(){
+  function run(){
+    if(!window.katex) return;
+    document.querySelectorAll('code.m').forEach(function(el){
+      if(el.dataset.mathified) return;
+      if(el.closest('pre')) return;
+      try{
+        el.innerHTML = katex.renderToString((el.textContent||'').trim(),
+                                            {throwOnError:true, displayMode:false});
+        el.dataset.mathified='1';
+        el.classList.add('mathified');
+      }catch(e){
+        console.warn('[mathify] KaTeX 拒绝:', el.textContent, e.message);
+      }
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(run,0);});
+  else setTimeout(run,0);
+})();
+</script>
+<style>
+code.mathified{border:none;background:none;padding:0;font-size:1em}
+/* 很多页写过 `.某卡片 span{display:block}` 这类后代规则。KaTeX 内部全是 <span>，
+   会被整片顶成块级，公式就一个原子一行竖着排（krea-2 的 .lap-case、drift-ar 的
+   .recipe 都栽过）。这条特异度 (0,1,1) 压得住那些页面规则（同分但注入更靠后），
+   又低于 KaTeX 自己的 .katex .vlist>span 等 (0,2,x) 规则，不会破坏它的排版。 */
+.katex span{display:inline}
+.var code.mathified,.symbol code.mathified{color:#7e2e20}
+/* 符号格子里"开头那个 code 是标签、单独成行"的样式会连说明文字里的行内 code 一起顶成
+   块级，读起来像莫名其妙的断行。只有第一个 code 该是块级。 */
+.sym code:not(:first-child),.symbol code:not(:first-child),
+.var code:not(:first-child),.vars code:not(:first-child){display:inline;width:auto;margin-bottom:0}
+/* ……而这条只挡住了"别的 code 变块级"，从来没真的把第一个设成块级：各页 CSS 只给 <b>
+   写了 display:block。于是 code.m 当标签时会跟说明文字挤在同一行。缺的一半补在这里；
+   只认 .m —— 普通 <code> 还带着边框底色，撑成块级会变成一条通栏的框。 */
+.sym>code.m:first-child,.symbol>code.m:first-child,
+.var>code.m:first-child,.vars>code.m:first-child{display:block;margin-bottom:4px}
+</style>
+<!-- mathify:end -->
+</body>
+</html>
